@@ -255,17 +255,18 @@ Linking procedure (per child):
 Either way, every child issue body opens with `Part of #<epic#>` for a textual back-link that works
 regardless of the linking mechanism.
 
-**Dependencies.** A child that needs another issue merged first carries one body line
-`Depends on #<n>[, #<m>…]` (`plan-epic` writes it right after `Part of #<epic#>`, and a human may
-add one to any issue). The line must start with `Depends on` (any case; a leading list marker or
+**Dependencies.** A child that needs another issue merged first carries one body line `Depends on
+#<n>[, #<m>…]` (`plan-epic` writes it right after `Part of #<epic#>`, and a human may add one to any
+issue). The line must start with `Depends on` (any case; a leading `-`, `*`, or `+` list marker or
 `**` is fine) and names issues in this repo as short `#N` refs on that same line; a full
 `owner/name#N`, a URL, or a list on the following lines is not read. Building waits on it:
-`autopilot` leaves an issue whose `Depends on` names a still-open issue out of discovery
-(`waiting on #<n>`) and picks it up in a later cycle once that one closes, and `implement`
-rejects it; a `#N` that is closed, a pull request, or missing doesn't count. This is what keeps
-dependent issues out of the same parallel batch; issues with no line are treated as independent.
-A dependency that never closes — a cycle, the issue's own epic (it closes only after its
-children), or a held PR's issue — keeps the issue waiting until a human edits the line.
+`autopilot` leaves an issue whose `Depends on` names a still-open issue out of discovery (`waiting
+on #<n>`) and picks it up in a later cycle once that one closes, and `implement` rejects it; a `#N`
+that is closed, a pull request, or missing doesn't count. This is what keeps dependent issues out of
+the same parallel batch; issues with no line are treated as independent. A dependency that never
+closes — a cycle, the issue's own epic (it closes only after its children), or a held PR's issue —
+keeps the issue waiting until a human edits the line, and, counting as unfinished work, keeps
+autopilot from planning the next milestone meanwhile.
 
 Closing: an epic is closed once its last child closes. After each merge, `auto` runs
 `octo-after-merge.sh` (REST only), which closes the issue the PR closes if GitHub left it open

@@ -341,16 +341,17 @@ default: `--no-log` keeps the merged commits' subjects out of it, so a `[skip ci
 stop CI on the new head.
 
 1. Merge it in:
-   `git -C <worktree> merge --no-log -m "Merge <rev_base> into <branch>" <rev_base>`.
+   `git -C <worktree> merge --no-log -m 'Merge <rev_base>' <rev_base>`.
    - Already up to date → return `status: no-changes` (reason: already up to date).
    - Clean merge → step 3.
-2. Conflicts: read the issue (Step 1's two REST reads) for what this PR must do, and `git -C
-   <worktree> log --oneline HEAD..<rev_base>` with the conflicting hunks for what landed meanwhile.
+2. Conflicts: read the issue (Step 1's two REST reads) for what this PR must do, and
+   `git -C <worktree> log --oneline HEAD..<rev_base>` with the conflicting hunks for what landed
+   meanwhile.
    Resolve each conflicted file so **both** sides' intent survives — the default branch's changes
    are merged work, never drop or revert them; adapt this PR's change on top. Stage each resolved
-   file and conclude with `git -C <worktree> commit -m "Merge <rev_base> into <branch>"`. When a conflict can't be resolved
-   without dropping either side's behavior, or would need work beyond the issue's scope, run
-   `git -C <worktree> merge --abort` and return `status: no-changes` with the files and why in
+   file and conclude with `git -C <worktree> commit -m 'Merge <rev_base>'`. When a conflict can't be
+   resolved without dropping either side's behavior, or would need work beyond the issue's scope,
+   run `git -C <worktree> merge --abort` and return `status: no-changes` with the files and why in
    `Failure reason`.
 3. Verify with Step 3's test detection (a failure tail, or a flaky test's `Result:`/`Flaky:` lines,
    goes in `Failure reason`, as in fix mode), then push:

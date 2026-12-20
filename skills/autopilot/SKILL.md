@@ -169,17 +169,17 @@ issues as `#<issue> gated: needs-approval`, with any reason step 3a gives),
 noting that each batch would run through `auto` (implement → review → merge) with `research`
 refilling the backlog per the mode. Defer the merge-gate specifics to `auto`.
 
-Also print the **convergence state**, using only the read commands in Run ledger: the evals
-metric's `metric:` and `source:` lines (the source run's id, URL, and P/T, or `no evals
-workflow`, or why it is unreadable), the ledger issue (or "none yet — the first real run creates
-it"), then `octo-ledger-state.sh`'s entries, skipped comments, no-gain streak against
-`convergence_runs`, and high-water mark, and what this run would do: build normally or
-`converged → observe mode` (research propose-only, then stop). For `all-pass: yes`, also print
-the milestone gate's three lines (with `--buildable` set to the actionable count above) and what
+Also print the **convergence state**, using only the read commands in Run ledger: the evals metric's
+`metric:` and `source:` lines (the source run's id, URL, and P/T, or `no evals workflow`, or why it
+is unreadable), the ledger issue (or "none yet — the first real run creates it"), then
+`octo-ledger-state.sh`'s entries, skipped comments, no-gain streak against `convergence_runs`, and
+high-water mark, and what this run would do: build normally or `converged → observe mode` (research
+propose-only, then stop). For `all-pass: yes`, also print the milestone gate's three lines (with
+`--buildable` set to the actionable count above plus the issues waiting on a dependency) and what
 follows, by [milestone.md](references/milestone.md#the-gates-decisions): build, or plan the next
-milestone with `genesis --next` and then `auto --pr` on its PR (`/octoperator:genesis --next --dry-run` shows the
-milestone), or observe, saying whether it would dispatch `evals.yml`. With `--resume`, say a
-`reset` entry would be appended first.
+milestone with `genesis --next` and then `auto --pr` on its PR
+(`/octoperator:genesis --next --dry-run` shows the milestone), or observe, saying whether it would
+dispatch `evals.yml`. With `--resume`, say a `reset` entry would be appended first.
 Mutate nothing: no label, ledger issue, or entry, and never end a schedule. End with the status
 line `autopilot: stopped: dry run` (step 5).
 
