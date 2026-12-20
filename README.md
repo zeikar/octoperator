@@ -83,7 +83,7 @@ settings schema the others share. Every flag and gate is in the
 ### Agents
 
 - **`issue-planner`** — decomposes a request into an epic + well-scoped child issues (used by `plan-epic`). Read-only; proposes structure.
-- **`issue-implementer`** — implements a single issue inside a pre-created worktree, commits, pushes, and opens a PR (dispatched by `implement` for each parallel issue); in fix mode, fixes review findings on an existing PR for `auto`. Never writes to the project board.
+- **`issue-implementer`** — implements a single issue inside a pre-created worktree, commits, pushes, and opens a PR (dispatched by `implement` for each parallel issue); in fix mode, fixes review findings on an existing PR for `auto`, and in sync mode merges the default branch into a PR that fell behind or conflicts. Never writes to the project board.
 - **`pr-reviewer`** — produces a structured, actionable PR review with a verdict (used by `review` and `auto`). Read-only; the skill posts the result.
 
 ## Prerequisites
@@ -157,7 +157,7 @@ Two things the skills can't pre-allow for you:
 
 - **Your repo's own commands** — the test command they run to verify each change, plus any lint,
   install, or build command the work runs.
-- **Subagents.** Implementation (parallel path), `auto`'s fixes, and reviews run inside
+- **Subagents.** Implementation (parallel path), `auto`'s fixes and syncs, and reviews run inside
   `issue-implementer` / `pr-reviewer` subagents, which call `gh`, `git`, and your tests, and edit
   files with Edit/Write. Claude Code doesn't document a skill's pre-allowed tools reaching a
   subagent; settings-file rules apply to the whole session, subagents included.
@@ -181,7 +181,8 @@ Use your repo's actual commands — `Bash(pytest:*)`, `Bash(make test:*)`, `Bash
 
 ```text
 /octoperator:plan-epic Add passwordless email login with magic links
-  → Epic #10 "Add passwordless email login" + child issues #11–#14, all on the board (Todo)
+  → Epic #10 "Add passwordless email login" + child issues #11–#14, all on the board (Todo);
+    #14 gets "Depends on #12", so it waits until #12 merges
 
 /octoperator:implement 11
   → branch 11-send-magic-link-email, code + tests, PR #20 "feat: send magic-link email"
@@ -189,8 +190,9 @@ Use your repo's actual commands — `Bash(pytest:*)`, `Bash(make test:*)`, `Bash
 
 /octoperator:auto 12 13
   → issues #12–#13 implemented in parallel worktrees, reviewed (blocker/major/minor findings
-    fixed and re-reviewed; nits left), and regular-merged when the review is non-blocking and
-    the PR is CLEAN
+    fixed and re-reviewed; nits left), and regular-merged one at a time when the review is
+    non-blocking and the PR is CLEAN (if #12's merge leaves #13 conflicting, `main` is merged
+    into #13 once and it is re-reviewed)
 
 /octoperator:review 20
   → structured review posted to PR #20 with a verdict

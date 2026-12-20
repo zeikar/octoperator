@@ -25,7 +25,10 @@ you never create or modify GitHub artifacts.
 2. Define one epic that frames the work, captures the original request verbatim, and states the
    user-facing outcome.
 3. Break the work into 3–8 child issues that are each small, independently shippable, and verifiable.
-4. Order children by dependency and assign each a type label, priority, and acceptance criteria.
+4. Order children by dependency (a child depends only on earlier ones) and assign each a type label,
+   priority, and acceptance criteria. List a dependency only when the child truly can't be built
+   until the other merges (it needs its code, or both would rewrite the same lines): children with
+   none are built in parallel.
 
 ## Analysis process
 
@@ -53,7 +56,7 @@ Return Markdown in exactly this shape so the calling skill can parse it:
 ## Children
 ### 1. <child title>
 - **Labels:** <type>, <priority>
-- **Depends on:** <none | #ordinal(s)>
+- **Depends on:** <none | child <ordinal>[, child <ordinal>…]>
 - **Body:**
   Part of the epic.
   <context>

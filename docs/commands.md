@@ -43,7 +43,9 @@ write `.claude/octoperator.local.md`.
 
 **`/octoperator:plan-epic <request> [--dry-run]`**
 
-Decompose a request into an epic + linked child issues, milestone, labels, board items.
+Decompose a request into an epic + linked child issues, milestone, labels, board items. A child
+that needs another merged first gets a `Depends on #N` line; `implement` and `autopilot` wait on it,
+so only independent children build in parallel.
 
 ## issue
 
@@ -56,7 +58,8 @@ Create one well-formed issue (labels, acceptance criteria, milestone, board).
 **`/octoperator:implement <issue#...> [--max N] [--draft] [--dry-run]`**
 
 Implement one or more issues end-to-end: branch, code, test, and PR. Single issue runs in-tree;
-multiple issues run in parallel worktrees (up to `--max`, default 3).
+multiple issues run in parallel worktrees (up to `--max`, default 3). An issue whose `Depends on #N`
+line names a still-open issue is rejected as `waiting on #N`.
 
 ## auto
 
@@ -64,7 +67,9 @@ multiple issues run in parallel worktrees (up to `--max`, default 3).
 
 End-to-end lifecycle: implement → review → merge for one or more issues. Blocker/major/minor review
 findings trigger up to 6 fix → re-review rounds; merges (regular merge) only on a non-blocking
-review of the current head + CI green + mergeable. A PR that touches an `approval_paths` glob is
+review of the current head + CI green + mergeable. A PR that turned conflicting or behind (another
+PR in the batch merged first) gets the default branch merged in once, conflicts resolved, and is
+re-reviewed before merging. A PR that touches an `approval_paths` glob is
 held for a human (`needs human approval: <path>`), and so is one that changes `VISION.md`'s
 Immutable constraints. After a merge it closes the issue if GitHub left it open, and the epic once
 its last child is closed. `--pr <pr#>` skips implement and takes an existing PR, such as a

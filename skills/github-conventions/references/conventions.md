@@ -255,6 +255,19 @@ Linking procedure (per child):
 Either way, every child issue body opens with `Part of #<epic#>` for a textual back-link that works
 regardless of the linking mechanism.
 
+**Dependencies.** A child that needs another issue merged first carries one body line `Depends on
+#<n>[, #<m>…]` (`plan-epic` writes it right after `Part of #<epic#>`, and a human may add one to any
+issue). The line must start with `Depends on` (any case; a leading `-`, `*`, or `+` list marker or
+`**` is fine) and names issues in this repo as short `#N` refs on that same line; a full
+`owner/name#N`, a URL, or a list on the following lines is not read. Building waits on it:
+`autopilot` leaves an issue whose `Depends on` names a still-open issue out of discovery (`waiting
+on #<n>`) and picks it up in a later cycle once that one closes, and `implement` rejects it; a `#N`
+that is closed, a pull request, or missing doesn't count. This is what keeps dependent issues out of
+the same parallel batch; issues with no line are treated as independent. A dependency that never
+closes — a cycle, the issue's own epic (it closes only after its children), or a held PR's issue —
+keeps the issue waiting until a human edits the line, and, counting as unfinished work, keeps
+autopilot from planning the next milestone meanwhile.
+
 Closing: an epic is closed once its last child closes. After each merge, `auto` runs
 `octo-after-merge.sh` (REST only), which closes the issue the PR closes if GitHub left it open
 and then each epic of that issue (its native parent, or an open `epic` issue whose
@@ -312,12 +325,15 @@ reviewed commit's checks finished green or there are none (`scripts/octo-ci-wait
 is open, not draft, with merge state **`CLEAN`** (`scripts/octo-merge-state.sh`; GitHub's "ready
 to merge" — no conflicts, all required checks green, not blocked by protection, not behind). Any
 other state (`DIRTY` / `BLOCKED` / `BEHIND` / `UNSTABLE` / `HAS_HOOKS` / `DRAFT` / `UNKNOWN`) → do
-not merge; report the reason. A PR that touches an `approval_paths` pattern, or changes `VISION.md`
-outside its Roadmap body, is never merged by `auto` either (Approval gates above). Never
-force-merge. The PR's `Closes #N` auto-closes the issue; move its board item to the mapped `done`
-status afterward with
-`octo-project-status.sh ... --status "<statuses.done>"`, then run `octo-after-merge.sh`, which
-closes the issue when GitHub didn't and the epic when its last child closed (Epic model above).
+not merge; report the reason. The one exception is a single sync per PR per run: a `DIRTY` or
+`BEHIND` PR gets the default branch merged in (regular merge commit, conflicts resolved by
+`issue-implementer` in sync mode, never a rebase or force), then a fresh review of the new head and
+the whole gate again; a second `DIRTY`/`BEHIND` holds it. A PR that touches an `approval_paths`
+pattern, or changes `VISION.md` outside its Roadmap body, is never merged by `auto` either (Approval
+gates above). Never force-merge. The PR's `Closes #N` auto-closes the issue; move its board item to
+the mapped `done` status afterward with `octo-project-status.sh ... --status "<statuses.done>"`,
+then run `octo-after-merge.sh`, which closes the issue when GitHub didn't and the epic when its last
+child closed (Epic model above).
 
 ## Traceability matrix
 

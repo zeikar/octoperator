@@ -50,8 +50,13 @@ exact commands. Octoperator is autonomous: execute the creation immediately unle
    ```
 
 6. **Create each child issue.** For each child, the same call with its type+priority labels and the
-   milestone; the body opens with `Part of #<epic>` then context + acceptance criteria. Capture each
-   number/URL.
+   milestone; the body opens with `Part of #<epic>`, then, when the plan gives the child
+   dependencies (`child <ordinal>`), a `Depends on #<n>[, #<m>…]` line naming those children by
+   their created issue numbers — never the ordinals themselves, then context + acceptance criteria.
+   Create the children in dependency order so every dependency already has a number (the planner
+   orders them that way; reorder if it didn't). Autopilot and `implement` wait on that line
+   (conventions → Epic model → Dependencies), so independent children build in parallel and
+   dependent ones in a later cycle. Capture each number/URL.
 
 7. **Link children to the epic.** For each child run
    `bash ${CLAUDE_PLUGIN_ROOT}/scripts/octo-subissue.sh --repo <repo> --parent <epic#> --child <child#>`.
