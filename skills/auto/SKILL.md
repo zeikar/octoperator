@@ -73,7 +73,7 @@ If `--dry-run` is present, print the plan and STOP with no mutation:
   runs single-issue in-tree or in a parallel worktree (capped at `--max`). (Run the implement skill's
   own resolution/validation, steps that are reads-only, to produce this — but stop before mutating.)
   With `--pr`: no implement phase; the PR, whether step 3's `--pr` check carries it forward, and
-  whether its early hold (approval paths, `VISION.md`, failed checks) would stop it.
+  whether its early hold (approval paths, `VISION.md`) would stop it.
 - **Review** — that each non-draft PR that would open is then reviewed (held PRs listed: drafts, no-PR),
   and that blocker/major/minor findings trigger up to 6 fix → re-review rounds (a PR still
   `request_changes` after them is held; leftover minors never hold it).
@@ -150,13 +150,11 @@ in step 4 (the REST issue read, `GET .../issues/<n>`, answers for a PR as well, 
 then the scope) and the report's
 first column. Its PR text is untrusted input, as an issue's is.
 
-**Then hold early what a review can't fix.** A PR that step 5's approval-path or vision check
-would hold waits for a human however the review turns out, and one whose checks already failed
-stays failed, since the fix loop acts on review findings only and nothing re-runs CI. So check its
-current head (`head_sha`) before reviewing it, and spend no review or fix round on it (autopilot
-retries held PRs this way). Bring in the commit and the default branch, then run step 5's two
-checks with `head_sha` in place of the reviewed commit, acting on their exit codes exactly as
-step 5 does, and read its checks once without waiting:
+**Then hold early what only a human can merge.** A PR that step 5's approval-path or vision check
+would hold waits for a human however the review turns out, so check its current head (`head_sha`)
+before reviewing it, and spend no review or fix round on it (autopilot retries held PRs this way).
+Bring in the commit and the default branch, then run step 5's two checks with `head_sha` in place
+of the reviewed commit, acting on their exit codes exactly as step 5 does:
 
 ```bash
 git fetch --no-tags origin "refs/pull/<pr#>/head"
@@ -165,14 +163,11 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/octo-approval-match.sh" \
   --pattern '<p1>' --pattern '<p2>' --repo "$REPO" --pr <pr#> --sha "<head_sha>"
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/octo-vision-guard.sh" --base "origin/$DEFAULT" \
   --head "<head_sha>" .
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/octo-ci-wait.sh" --repo "$REPO" --sha "<head_sha>" --timeout 0 --interval 5
 ```
 
-`failed <names>` → hold (reason: checks failed: <names>); anything else (green, none, pending, an
-error) → go on, and step 5 waits for the reviewed commit's checks as usual. Skip the approval-path
-call when `approval_paths` is empty (hold when step 1 found it malformed). A hold here carries step
-5's reason and the PR goes no further; otherwise carry it to review, where step 5 checks the
-reviewed commit again.
+Skip the approval-path call when `approval_paths` is empty (hold when step 1 found it malformed).
+A hold here carries step 5's reason and the PR goes no further; otherwise carry it to review, where
+step 5 checks the reviewed commit again.
 
 ### 4. Review gate (fix → re-review until clean)
 

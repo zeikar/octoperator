@@ -74,8 +74,7 @@ held for a human (`needs human approval: <path>`), and so is one that changes `V
 Immutable constraints. After a merge it closes the issue if GitHub left it open, and the epic once
 its last child is closed. `--pr <pr#>` skips implement and takes an existing PR, such as a
 next-milestone PR or a held PR autopilot retries, through the same review, fix, and merge gate,
-holding one that only a human can merge (approval paths, `VISION.md`) or whose checks already
-failed before any review.
+holding one that only a human can merge (approval paths, `VISION.md`) before any review.
 
 ## autopilot
 

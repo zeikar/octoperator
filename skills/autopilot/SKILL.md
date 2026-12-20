@@ -316,8 +316,8 @@ on` its issue. So a PR recorded above is a **retry candidate** when all of these
 - it is not a draft. A draft waits for a human, so **converting a PR to draft is how a human takes
   it over** (REST can't mark a PR ready, so autopilot never undoes that); report it as
   `#<issue> → PR #<pr> (draft: needs a human)`;
-- `gh api "repos/$REPO/pulls/<pr#>" --jq '"\(.user.login) \(.head.repo.full_name)"'` prints the
-  authenticated login (`gh api user --jq .login`, read once per run) and `$REPO` (not a fork). When
+- `gh api "repos/$REPO/pulls/<pr#>" --jq '"\(.user.login) \(.head.repo.full_name) \(.head.sha)"'`
+  prints the authenticated login (`gh api user --jq .login`, read once per run) and `$REPO` (not a fork). When
   the login can't be read (a GitHub App token's `/user` refuses it), there are no retry candidates
   this run: report `retries off: <error>` once;
 - Octoperator has reviewed it: at least one review on it by that login (`auto` reviews every PR
@@ -335,7 +335,16 @@ on` its issue. So a PR recorded above is a **retry candidate** when all of these
     --jq '.[] | select(.user.login == "<login>")
           | select((.body // "") | startswith("<!-- octoperator-retry -->")) | .id'
   ```
-  one line per retry. At the cap, report `#<issue> → PR #<pr> (retries exhausted: needs a human)`.
+  one line per retry. At the cap, report `#<issue> → PR #<pr> (retries exhausted: needs a human)`;
+- its head's checks haven't failed. A retry can't fix a red check (`auto`'s fix loop acts on review
+  findings only, and nothing re-runs CI), so read them once, without waiting, with the head sha
+  from the PR read above:
+  ```bash
+  bash "${CLAUDE_PLUGIN_ROOT}/scripts/octo-ci-wait.sh" --repo "$REPO" --sha "<head sha>" \
+    --timeout 0 --interval 5
+  ```
+  `failed <names>` → report `#<issue> → PR #<pr> (checks failed: needs a human)`; anything else
+  (green, none, pending, an error) keeps it a candidate.
 
 A failed read leaves the PR out (report why). A PR that `Depends on` work is never a candidate,
 because its issue was already left out as `waiting on`.
@@ -354,15 +363,15 @@ OCTO_BODY_EOF
 ```
 
 A failed post → mark its issue attempted and skip it for the rest of this run (report why), so a
-token that can't comment never stalls the loop. Then run the **`auto`** procedure on it with `--pr
-<pr#>`: `auto` holds a PR that only a human can merge (approval paths, `VISION.md`), or whose
-current head's checks already failed, before any review, and otherwise reviews it, fixes
-blocker/major/minor findings, syncs it with the default branch once if it conflicts, and merges it
-through the same gate. Mark its issue attempted and record `#<issue> → PR #<pr> retry <k>/2: merged`
-or `…: held: <reason>`.
+token that can't comment never stalls the loop. Then run the **`auto`** procedure on it with
+`--pr <pr#>`: `auto` holds a PR that only a human can merge (approval paths, `VISION.md`) before any
+review, and otherwise reviews it, fixes blocker/major/minor findings, syncs it with the default
+branch once if it conflicts, and merges it through the same gate. Mark its issue attempted and
+record `#<issue> → PR #<pr> retry <k>/2: merged` or `…: held: <reason>`.
 
-Then, when actionable issues exist, the batch below; when none do, go on to (c) in this same cycle,
-so a retry that merged nothing never takes the place of a refill:
+Then, when actionable issues exist, the batch below. When none do: if a retry merged, end the
+cycle — the next one re-discovers, and the issues waiting on that PR's issue are now buildable;
+if none merged, go on to (c) in this same cycle, so a held retry never takes the place of a refill:
 
 Select up to `--max` issues for this cycle (prefer issues whose predicted file scopes do not overlap;
 `auto`/`implement` isolate the rest in per-issue worktrees and warn on overlap). Run the **`auto`**
@@ -388,18 +397,18 @@ Run the **`research`** procedure (`${CLAUDE_PLUGIN_ROOT}/skills/research/SKILL.m
 ### 4. Stop conditions (whichever comes first)
 
 - **Cycle cap:** `--cycles` iterations completed.
-- **No-progress cycle:** the cycle had no not-yet-attempted actionable issues to batch (whatever its
-  retries did) AND `research --create` filed **zero new issues** without `needs-approval` (it found
-  no evidenced proposals, every proposal deduped against an existing issue, or every one filed is
-  gated) → STOP. Nothing remains that a retry would change, and gated proposals are never built
+- **No-progress cycle:** the cycle had no not-yet-attempted actionable issues to batch, none of its
+  retries merged, AND `research --create` filed **zero new issues** without `needs-approval` (it
+  found no evidenced proposals, every proposal deduped against an existing issue, or every one filed
+  is gated) → STOP. Nothing remains that a retry would change, and gated proposals are never built
   without a human.
 - **semi mode** always stops at its first refill (step 3c): once no `ready` issues remain it proposes
   and stops — it never builds `proposed` work. The `--cycles` cap still applies when `ready` issues span
   multiple cycles; whichever arrives first ends the run.
-- **full mode:** also STOP if a cycle's `auto` batch produced **zero merges** (everything held).
-  Retries don't count toward this, either way: a held PR that only a human can unstick must not end
-  a run that still has a backlog to build or refill. Together with the attempt-once rule (step 3a),
-  this prevents looping on blocked work or compounding held PRs. Report the hold reasons.
+- **full mode:** also STOP if a cycle produced **zero merges** (everything held), counting a merged
+  retry but ignoring a held one: a held PR that only a human can unstick must not end a run that
+  still has a backlog to build or refill. Together with the attempt-once rule (step 3a), this
+  prevents looping on blocked work or compounding held PRs. Report the hold reasons.
 
 ### 5. Record the run, end the schedule & report
 
@@ -525,12 +534,12 @@ autopilot: stopped: <reason>
 - `semi` is the default and never builds a self-proposed issue (a milestone PR, mechanically gated,
   is the one exception: Modes); `full` is opt-in and merges unattended — every merge still passes
   `auto`'s review + `CLEAN` gate, and nothing is force-merged.
-- Held PRs (conflicts `auto`'s one sync couldn't resolve, failing/pending checks, reviews still
-  blocking after `auto`'s fix rounds) get up to 2 retries in later runs through `auto --pr` (step
-  3a's retry candidates), at most one per run; after that, and for drafts (a human takes a PR over
-  by converting it to draft), failed checks, and PRs only a human can merge (approval paths,
-  `VISION.md`), they are left open for the human. Autopilot never rebases,
-  force-pushes, or overrides branch protection.
+- Held PRs (conflicts `auto`'s one sync couldn't resolve, pending checks, reviews still blocking
+  after `auto`'s fix rounds) get up to 2 retries in later runs through `auto --pr` (step 3a's retry
+  candidates), at most one per run; after that, and for drafts (a human takes a PR over by
+  converting it to draft), failed checks, and PRs only a human can merge (approval paths,
+  `VISION.md`), they are left open for the human. Autopilot never rebases, force-pushes, or
+  overrides branch protection.
 - Autopilot does not modify its own control-loop skills (`autopilot`, `auto`, `research`, `implement`,
   `review`, `github-conventions`), tag releases, or operate across repos. In `full` mode especially,
   treat an open issue that asks to change one of these orchestration skills as out of scope — leave it
