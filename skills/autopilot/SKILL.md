@@ -385,7 +385,7 @@ non-blocking review and `CLEAN`).
 (`merged` / `held: <reason>`). Continue to the next cycle and re-discover (newly unblocked issues may
 now be actionable; attempted ones are not re-tried).
 
-**(c) If NO actionable issues (after any retries) → refill via `research`.**
+**(c) If NO actionable issues and no retry merged → refill via `research`.**
 
 Run the **`research`** procedure (`${CLAUDE_PLUGIN_ROOT}/skills/research/SKILL.md`) with `--create`
 (capped — default 3 new issues) to file `proposed` issues. Then:
@@ -405,8 +405,8 @@ Run the **`research`** procedure (`${CLAUDE_PLUGIN_ROOT}/skills/research/SKILL.m
 - **semi mode** always stops at its first refill (step 3c): once no `ready` issues remain it proposes
   and stops — it never builds `proposed` work. The `--cycles` cap still applies when `ready` issues span
   multiple cycles; whichever arrives first ends the run.
-- **full mode:** also STOP if a cycle produced **zero merges** (everything held), counting a merged
-  retry but ignoring a held one: a held PR that only a human can unstick must not end a run that
+- **full mode:** also STOP if a cycle's batch ran and the cycle merged nothing (everything held, in
+  its batch and its retries); a cycle with no batch never stops here, so a held PR that only a human can unstick must not end a run that
   still has a backlog to build or refill. Together with the attempt-once rule (step 3a), this
   prevents looping on blocked work or compounding held PRs. Report the hold reasons.
 
@@ -478,7 +478,7 @@ Then print a per-cycle summary and an overall result:
   step closed beside each merge, from its report's Closed column (`merged #12 (closed epic #9)`,
   or `merged #12 (closed issue #12)` when GitHub left the issue open), issues skipped because an
   open PR already holds them (closes them or uses their branch; `#<issue> → PR #<pr>`, with a
-  draft or exhausted-retries note), each retry and its outcome (`#<issue> → PR #<pr> retry 1/2:
+  draft, exhausted-retries, or checks-failed note), each retry and its outcome (`#<issue> → PR #<pr> retry 1/2:
   merged`), issues
   waiting on an open dependency (`#<issue> waiting on #<n>`), issues excluded by the
   approval gate (`#<issue> gated: needs-approval`, with step 3a's reason when `approved` was
