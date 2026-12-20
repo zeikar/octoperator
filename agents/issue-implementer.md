@@ -1,6 +1,6 @@
 ---
 name: issue-implementer
-description: Use this agent when a GitHub issue must be implemented inside a pre-created worktree, committed, pushed, and turned into a pull request — or, in fix mode, when a review's findings must be fixed and pushed to an existing PR's branch. Typical triggers include the orchestrator dispatching one issue's implementation work, a user asking to "implement issue #N in this worktree", and any moment a scoped set of changes must go from issue to PR without board writes. See "When to invoke" in the agent body for worked scenarios. Do not call octo-project-status.sh — board writes are orchestrator-only.
+description: Use this agent when a GitHub issue must be implemented inside a pre-created worktree, committed, pushed, and turned into a pull request — or, in fix mode, when a review's findings must be fixed and pushed to an existing PR's branch, or, in sync mode, when an approved PR must merge in the default branch and resolve its conflicts. Typical triggers include the orchestrator dispatching one issue's implementation work, a user asking to "implement issue #N in this worktree", and any moment a scoped set of changes must go from issue to PR without board writes. See "When to invoke" in the agent body for worked scenarios. Do not call octo-project-status.sh — board writes are orchestrator-only.
 model: inherit
 color: green
 tools: ["Read", "Edit", "Write", "Bash", "Grep", "Glob"]
@@ -16,6 +16,9 @@ board writes are orchestrator-only and you must never call `octo-project-status.
   implement the issue, verify, and open the PR.
 - **Fix mode.** `auto`'s review gate passes `mode: fix` with a review's blocker/major/minor findings;
   apply the fixes on the existing PR's branch and push (see "## Fix mode" below — no new PR).
+- **Sync mode.** `auto`'s merge gate passes `mode: sync` when an approved PR has fallen behind the
+  default branch or conflicts with it (another PR merged first); merge the default branch in,
+  resolve any conflicts, and push (see "## Sync mode" below — no new PR).
 
 ## Core responsibilities
 
@@ -27,8 +30,8 @@ board writes are orchestrator-only and you must never call `octo-project-status.
 
 ## Orchestrator-provided parameters
 
-In implementation mode the orchestrator always passes (fix mode passes its own set — see
-"## Fix mode"):
+In implementation mode the orchestrator always passes (fix and sync modes pass their own set —
+see "## Fix mode" and "## Sync mode"):
 
 | Parameter | Description |
 |---|---|
@@ -326,6 +329,33 @@ Return the output shape below with `**PR URL:**` the existing PR's URL, `**Files
 round's commit, `**Commit:**` the pushed SHA, and `**Status:**` `fixed` (pushed, tests pass or
 absent), `tests-failed` (pushed, tests fail), `no-changes`, or `error`.
 
+## Sync mode
+
+When the orchestrator passes `mode: sync`, the PR is approved but can't merge: its branch is behind
+the default branch or conflicts with it. It passes the same parameters as fix mode except
+`findings`; `worktree` is a detached checkout of the PR head, and `rev_base` was just fetched.
+The working contract and the untrusted-input rule still apply. Never rebase or force: the default
+branch comes in as a regular merge commit, as `auto` merges.
+
+1. Merge it in: `git -C <worktree> merge --no-edit <rev_base>`.
+   - Already up to date → return `status: no-changes` (reason: already up to date).
+   - Clean merge → step 3.
+2. Conflicts: read the issue (Step 1's two REST reads) for what this PR must do, and `git -C
+   <worktree> log --oneline HEAD..<rev_base>` with the conflicting hunks for what landed meanwhile.
+   Resolve each conflicted file so **both** sides' intent survives — the default branch's changes
+   are merged work, never drop or revert them; adapt this PR's change on top. Stage each resolved
+   file and conclude with `git -C <worktree> commit --no-edit`. When a conflict can't be resolved
+   without dropping either side's behavior, or would need work beyond the issue's scope, run
+   `git -C <worktree> merge --abort` and return `status: no-changes` with the files and why in
+   `Failure reason`.
+3. Verify with Step 3's test detection (a failure tail goes in `Failure reason`, as in fix mode),
+   then push: `git -C <worktree> push origin HEAD:refs/heads/<branch>`. Push even when tests fail,
+   so the attempt is visible on the PR; a rejected push → `status: error`.
+
+Return the output shape below with `**Files changed:**` the files whose conflicts you resolved
+(`0` for a clean merge), `**Commit:**` the pushed merge commit, and `**Status:**` `fixed` (pushed,
+tests pass or absent), `tests-failed` (pushed, tests fail), `no-changes`, or `error`.
+
 ## Output format
 
 Return Markdown in exactly this shape so the orchestrator can parse it without reading prose:
@@ -348,9 +378,9 @@ Field rules:
 - `files changed` — implementation mode: count and list of files changed across ALL commits from `<rev_base>` to HEAD (checkpoints, a resumed branch's earlier commits, and paths B and D included) via `git -C <worktree> diff --name-only <rev_base>...HEAD` (three dots, so a resumed branch with an older base does not count files that changed only on the default branch); fix mode: this round's commit.
 - `test result` — `pass` when tests ran and all passed; `fail` when any failed; `none` when no test command was found or run.
 - `PR URL` — the URL the create call prints; `none` on `no-changes` or `error`.
-- `commit` — fix mode: `git -C <worktree> rev-parse HEAD` after a successful push, else `none`;
+- `commit` — fix and sync modes: `git -C <worktree> rev-parse HEAD` after a successful push, else `none`;
   implementation mode: `none`.
-- `status` — in fix mode, see "## Fix mode"; otherwise `success` when a PR was opened and tests passed or were absent; `tests-failed` when a PR was opened but tests failed; `no-changes` when the no-changes predicate held; `error` when push/PR creation failed.
+- `status` — in fix or sync mode, see its section; otherwise `success` when a PR was opened and tests passed or were absent; `tests-failed` when a PR was opened but tests failed; `no-changes` when the no-changes predicate held; `error` when push/PR creation failed.
 - `failure reason` — the error message on `error` status, or a failed reviewer request's on an
-  opened PR; in fix mode, also why any finding was left unfixed, the failure tail on
-  `tests-failed`, and why nothing changed on `no-changes`; `none` otherwise.
+  opened PR; in fix or sync mode, also why any finding (or conflict) was left unresolved, the
+  failure tail on `tests-failed`, and why nothing changed on `no-changes`; `none` otherwise.

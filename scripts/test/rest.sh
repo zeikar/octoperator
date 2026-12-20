@@ -23,7 +23,8 @@
 # lists by state (every page, oldest first) and --limit (one page, newest-updated first), and a
 # gh error; a body sent on stdin by the cookbook's own heredoc recipes (an issue, a comment, a
 # PATCH, a pull request, a review), arriving byte for byte with nothing run, its PR read recipes,
-# and sync's review-decision read (write-access reviewers only); and the cookbook's
+# sync's review-decision read (write-access reviewers only), and autopilot's discovery read (each
+# open issue's same-repo `Depends on` numbers); and the cookbook's
 # label table against octo-labels.sh and every raw label create in the docs. No call is ever
 # rejected.
 #
@@ -134,7 +135,8 @@ next_number() { echo $(($(find "$FX/issues" "$FX/pulls" -name '*.json' | wc -l |
 # pr_list : every pull request in $FX/pulls, as one JSON array.
 pr_list() { cat "$FX"/pulls/*.json 2>/dev/null | jq -s .; }
 case "$method $ep" in
-  "GET repos/o/n/issues?state=open&sort=created&direction=asc&per_page=100")
+  "GET repos/o/n/issues?state=open&sort=created&direction=asc&per_page=100" | \
+    "GET repos/o/n/issues?state=open&per_page=100")
     cat "$FX"/issues/*.json 2>/dev/null |
       jq -s 'map(select(.state == "open")) | sort_by(.number)' | pages ;;
   "GET repos/o/n/issues/"*"/comments?per_page=100")
@@ -630,6 +632,25 @@ recipe "^   - Each open PR's review decision" /dev/null "$SCRIPTS_DIR/../skills/
 out="$(PATH="$stub:$PATH" bounded 20 bash "$tmp/sync-reviews.sh" </dev/null 2>"$tmp/stderr")"; rc=$?
 same "sync's review read: OWNER, MEMBER, and COLLABORATOR, every page, oldest first" \
   "0|a APPROVED t1${nl}m COMMENTED t3${nl}c CHANGES_REQUESTED t5|" "$rc|$out|$(cat "$tmp/stderr")"
+
+echo "• autopilot's discovery read lists each open issue's Depends on numbers"
+fresh
+issue 1 open "Base"
+issue 2 open "Needs two" "Part of #9"$'\n'"Depends on #1, #3"$'\n\n'"See #7 too"
+issue 3 closed "Done"
+issue 4 open "A PR" "Depends on #1" pr
+issue 5 open "Mixed" "Part of #9"$'\r\n'"  depends on: other/repo#8 and #1, GH-6"$'\r\n'"x"
+issue 6 open "Mentions" "This depends on #1 in prose"
+for f in "$FX"/issues/*.json; do
+  jq '.labels = (if .number == 2 then [{name: "ready"}, {name: "p2"}] else [] end)' "$f" >"$f.new" &&
+    mv "$f.new" "$f"
+done
+recipe '^[*][*][(]a[)] Discover actionable issues' /dev/null "$SCRIPTS_DIR/../skills/autopilot/SKILL.md" |
+  sed '/octo-pr-closes/d; s/\$REPO/o\/n/' >"$tmp/discover.sh"
+out="$(PATH="$stub:$PATH" bounded 20 bash "$tmp/discover.sh" </dev/null 2>"$tmp/stderr")"; rc=$?
+same "open issues only, every page, the last column the same-repo #N on a Depends on line" \
+  "0|1${tab}Base${tab}${tab}-${nl}2${tab}Needs two${tab}ready,p2${tab}1,3${nl}5${tab}Mixed${tab}${tab}1${nl}6${tab}Mentions${tab}${tab}-|" \
+  "$rc|$out|$(cat "$tmp/stderr")"
 
 echo "• the cookbook's label table is octo-labels.sh's"
 # label_table : "<name>|<colour>|<description>" per row of the cookbook's label table.

@@ -112,7 +112,11 @@ exit is a validation ERROR: stop rather than guess.
 **Reject** an issue when:
 - Its state is `closed`, OR
 - An open PR's head branch equals its computed branch name, OR
-- An open PR's `closes` contains the issue number.
+- An open PR's `closes` contains the issue number, OR
+- Its body has a `Depends on #<n>[, #<m>…]` line (conventions → Epic model → Dependencies) naming
+  an issue that is still open — read each named issue's state with
+  `gh api "repos/$REPO/issues/<n>" --jq .state` (a failed read is a validation ERROR). Reason:
+  "waiting on #<n>". This holds even when `#<n>` is in the same run: it must merge first.
 
 Do NOT reject solely because the branch is checked out in a worktree — the current checkout is
 itself a worktree, so that condition would block the happy path. Instead, **record** per issue:

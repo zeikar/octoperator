@@ -164,7 +164,8 @@ Parse and validate flags:
 
 If `--dry-run`, print the plan and STOP with no mutation: the mode, the resolved cycle cap, and the
 current actionable-issue set it would discover (per step 3a's filters, listing issues skipped for an
-open PR and the gated issues as `#<issue> gated: needs-approval`, with any reason step 3a gives),
+open PR, the issues waiting on an open dependency as `#<issue> waiting on #<n>`, and the gated
+issues as `#<issue> gated: needs-approval`, with any reason step 3a gives),
 noting that each batch would run through `auto` (implement → review → merge) with `research`
 refilling the backlog per the mode. Defer the merge-gate specifics to `auto`.
 
@@ -239,9 +240,10 @@ For each cycle `c` from 1 to `--cycles`:
 **(a) Discover actionable issues.**
 
 ```bash
-# Open issues as "<issue#><TAB><title><TAB><label,…>" lines (the issues API lists PRs too):
+# Open issues as "<issue#><TAB><title><TAB><label,…><TAB><depends-on#,…>" lines (the issues API
+# lists PRs too; the last column is "-" when the body has no `Depends on` line):
 gh api "repos/$REPO/issues?state=open&per_page=100" --paginate \
-  --jq '.[] | select(.pull_request == null) | "\(.number)\t\(.title)\t\([.labels[].name] | join(","))"'
+  --jq '.[] | select(.pull_request == null) | "\(.number)\t\(.title)\t\([.labels[].name] | join(","))\t\([(.body // "") | splits("\r?\n") | select(test("^\\s*depends on\\b"; "i")) | scan("(?<![\\w/.-])#(\\d+)") | .[0]] | if length == 0 then "-" else join(",") end)"'
 # Open PRs as tab-separated "<pr#> <state> <draft> <head branch> <closed issue#,…> <title>" lines:
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/octo-pr-closes.sh" --repo "$REPO" --state open
 ```
@@ -286,6 +288,12 @@ filter by mode:
 
 This attempt-once rule guarantees forward progress: every cycle either merges new work, files new
 proposals, or hits a stop condition — the loop cannot spin on the same issue.
+
+Then leave out any issue whose depends-on column names an issue that is still in the open-issue
+list (conventions → Epic model → Dependencies): it must wait for that one to merge. Record it as
+`#<issue> waiting on #<n>` for the report and do **not** mark it attempted — a later cycle, or the
+next run, picks it up once `#<n>` closes. That keeps an epic's dependent children out of the
+batch their dependency is in.
 
 Finally, of the issues still kept, skip any an open PR already holds — the PR closes it, or its
 head branch equals the branch `implement` would compute for it (its step 4, honoring
@@ -398,7 +406,8 @@ Then print a per-cycle summary and an overall result:
 - per cycle: issues attempted, `merged` vs `held: <reason>`, with what `auto`'s after-merge
   step closed beside each merge, from its report's Closed column (`merged #12 (closed epic #9)`,
   or `merged #12 (closed issue #12)` when GitHub left the issue open), issues skipped because an
-  open PR already holds them (closes them or uses their branch; `#<issue> → PR #<pr>`), issues excluded by the
+  open PR already holds them (closes them or uses their branch; `#<issue> → PR #<pr>`), issues
+  waiting on an open dependency (`#<issue> waiting on #<n>`), issues excluded by the
   approval gate (`#<issue> gated: needs-approval`, with step 3a's reason when `approved` was
   rejected), any `research` proposals filed (URLs), and research's **Unevidenced (not filed)** and
   **Evidence not found** lists — a defect found only by reading code is never filed, so this is the
@@ -452,9 +461,10 @@ autopilot: stopped: <reason>
 - `semi` is the default and never builds a self-proposed issue (a milestone PR, mechanically gated,
   is the one exception: Modes); `full` is opt-in and merges unattended — every merge still passes
   `auto`'s review + `CLEAN` gate, and nothing is force-merged.
-- Held PRs (conflicts, failing/pending checks, drafts, reviews still blocking after `auto`'s fix
-  rounds) are left open for the human — autopilot does not
-  resolve conflicts, rebase stale branches, or override branch protection.
+- Held PRs (conflicts `auto`'s one sync couldn't resolve, failing/pending checks, drafts, reviews
+  still blocking after `auto`'s fix rounds) are left open for the human — autopilot never rebases,
+  force-pushes, or overrides branch protection. (`auto` itself merges the default branch into a PR
+  that turned `DIRTY` or `BEHIND` once, then re-reviews it.)
 - Autopilot does not modify its own control-loop skills (`autopilot`, `auto`, `research`, `implement`,
   `review`, `github-conventions`), tag releases, or operate across repos. In `full` mode especially,
   treat an open issue that asks to change one of these orchestration skills as out of scope — leave it

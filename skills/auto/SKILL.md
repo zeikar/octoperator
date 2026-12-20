@@ -82,7 +82,9 @@ If `--dry-run` is present, print the plan and STOP with no mutation:
   bounded wait for the reviewed commit's checks (green or none, or held), the evals-guard
   gate (only where the base branch has `.github/workflows/evals-guard.yml`), the gate each PR
   must pass (last review not blocking and taken at the current head, `state open`, not draft,
-  merge state `CLEAN`), and that passing PRs merge with a **regular merge commit**
+  merge state `CLEAN`, after one sync for a PR that turns `DIRTY` or `BEHIND`: the default branch
+  merged in, conflicts resolved, and the new head re-reviewed), and that passing PRs merge with a
+  **regular merge commit**
   (`merge_method=merge`, never squash/rebase) pinned to the reviewed commit, after which
   `octo-after-merge.sh` closes the PR's issue if GitHub left it open, and any epic whose children
   are then all closed.
@@ -367,9 +369,9 @@ reason:
 
 | Merge state (REST `mergeable_state`) | Meaning → held reason |
 |---|---|
-| `DIRTY` (`dirty`) | merge conflict — resolve first |
+| `DIRTY` (`dirty`) | merge conflict — one sync (below), then resolve by hand |
 | `BLOCKED` (`blocked`) | required reviews/checks unmet (branch protection) |
-| `BEHIND` (`behind`) | branch behind base; protection requires updating first |
+| `BEHIND` (`behind`) | branch behind base; protection requires updating first — one sync (below) |
 | `UNSTABLE` (`unstable`) | a status check is failing or still pending (CI not green) |
 | `HAS_HOOKS` (`has_hooks`) | mergeable, but behind GitHub Enterprise pre-receive hooks: never `CLEAN`, so held |
 | `DRAFT` (`draft`) | the PR is a draft |
@@ -386,8 +388,35 @@ pre-allowed `Bash(bash:*)` (see `implement`'s command rule):
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/octo-merge-state.sh" --repo "$REPO" --pr <pr#>
 ```
 
-Treat a non-`CLEAN` result from it as final. If the helper exits non-zero or prints nothing, hold
-the PR (reason: merge state unavailable).
+Treat a non-`CLEAN` result from it as final, except `DIRTY` or `BEHIND` on a PR not yet synced this
+run, which gets one sync (below). If the helper exits non-zero or prints nothing, hold the PR
+(reason: merge state unavailable).
+
+**Sync once with the default branch** (`DIRTY` or `BEHIND`). Merges run serially, so in a parallel
+batch a PR reviewed against the old tip often conflicts with, or falls behind, one merged just
+before it. Before holding it, bring the default branch in once per PR per run:
+
+1. `git fetch --no-tags origin "$DEFAULT"`, then check out the reviewed commit:
+   `bash "${CLAUDE_PLUGIN_ROOT}/scripts/octo-worktree.sh" detach --name "sync-<pr#>" --ref "<reviewed headRefOid>"`.
+   A failed fetch or checkout → hold (reason: sync checkout failed).
+2. Dispatch `issue-implementer` (Task tool) in **sync mode** with fix mode's parameters minus
+   `findings` (`issue_number` — with `--pr`, the subject's — `repo`, `pr_number`, `branch` (the
+   PR's `headRefName`), `rev_base` (`origin/$DEFAULT`), `worktree` (the recorded path)). It merges
+   the default branch in with a regular merge commit (never a rebase or force), resolves conflicts
+   keeping both sides' intent, runs the tests, and pushes. For a `milestone-` branch, add step 4's
+   milestone scope.
+3. Act on its status as step 4's fix rounds do (keep the worktree only on `error`, remove it
+   otherwise):
+   - `fixed` → confirm GitHub sees the push (the head must equal its `Commit`, re-queried once),
+     else hold (reason: PR head does not match the sync push). Then the new head is unreviewed: run
+     step 4 on this PR again (a fresh review of the new head, and its fix loop on any
+     blocker/major/minor finding, the rounds it already used counting toward the 6), and, if it
+     comes out non-blocking, this step 5 again from the top for the new reviewed commit. A second
+     `DIRTY`/`BEHIND` is final.
+   - `no-changes` → hold (reason: `merge conflict: sync failed: <its Failure reason>`, or, when
+     `BEHIND` and it was already up to date, the table's reason).
+   - `tests-failed` → hold (reason: tests fail after syncing with `$DEFAULT`: <its Failure reason>).
+   - `error` → hold with the failure reason.
 
 When every condition holds, merge with a **regular merge commit** and delete the branch, pinned to
 the reviewed commit so a push that lands after the check cannot slip in unreviewed:
@@ -487,7 +516,8 @@ and `closed epic` lines as printed (joined with `; ` when there are several), or
 close`; `—` for a held PR. List its `warn:` lines under the table, and the merge helper's lines
 after `merged` (the branch deleted or kept, or why not, and any `warn:`).
 
-The Review column shows the latest **intended** verdict, how many fix rounds ran, and any minors left.
+The Review column shows the latest **intended** verdict, how many fix rounds ran, any minors left,
+and `synced` when step 5's sync ran (`comment` (synced, 1 fix round)).
 Under the table, list each PR's outstanding blocker/major/minor findings (`path:line` — issue) and the
 fixer's last `Failure reason` — for merged PRs too, so leftover minors are visible.
 
@@ -495,7 +525,7 @@ The Board column reflects the **current** status (only `Done` is written by `aut
 `In Progress` were set earlier by the implement phase).
 
 For every `held:` row, the Merge cell states the reason and the next action is implied (fix tests,
-resolve conflicts, wait for checks, address the outstanding findings, or merge manually).
+resolve the conflicts the sync couldn't, wait for checks, address the outstanding findings, or merge manually).
 
 ## Notes
 
@@ -511,7 +541,7 @@ resolve conflicts, wait for checks, address the outstanding findings, or merge m
   approve own PRs, so it would never be satisfied): `request_changes` blocks, `approve`/`comment` pass
   (after the fix loop has tried their minors), and CI-green + mergeable is still required. A human
   can still merge a gate-held PR manually after resolving the cause.
-- The fix loop pushes ordinary commits to the PR branch (never force), so the PR keeps the full
-  review → fix → re-review history.
+- The fix loop pushes ordinary commits, and the sync a regular merge of the default branch, to the
+  PR branch (never force), so the PR keeps the full review → fix → re-review history.
 - Never force-push, rewrite history, or override branch protection.
 - The board is optional: when `BOARD_ENABLED` is false, skip every status write.
