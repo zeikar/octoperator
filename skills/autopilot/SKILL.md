@@ -346,12 +346,14 @@ on` its issue. So a PR recorded above is a **retry candidate** when all of these
   `failed <names>` → report `#<issue> → PR #<pr> (checks failed: needs a human)`; anything else
   (green, none, pending, an error) keeps it a candidate.
 
-A failed read leaves the PR out (report why). A PR that `Depends on` work is never a candidate,
-because its issue was already left out as `waiting on`.
+A failed read of the PR, its reviews, or its comments leaves the PR out (report why); the checks
+read is the exception above. A PR that `Depends on` work is never a candidate, because its issue
+was already left out as `waiting on`.
 
 **(b) If actionable issues or retry candidates exist → retry, then ship a batch with `auto`.**
 
-**Retries first**, one PR at a time, up to `--max` of them per cycle. For each: post its retry
+**Retries first**, one PR at a time, up to `--max` of them per cycle, fewest retries first (then
+lowest PR number), so no candidate is starved across runs. For each: post its retry
 comment *before* running anything, so a crash still counts toward the cap (`<k>` is its count from
 (a) plus one; the body on stdin, cookbook → REST rules):
 
@@ -369,9 +371,11 @@ review, and otherwise reviews it, fixes blocker/major/minor findings, syncs it w
 branch once if it conflicts, and merges it through the same gate. Mark its issue attempted and
 record `#<issue> → PR #<pr> retry <k>/2: merged` or `…: held: <reason>`.
 
-Then, when actionable issues exist, the batch below. When none do: if a retry merged, end the
-cycle — the next one re-discovers, and the issues waiting on that PR's issue are now buildable;
-if none merged, go on to (c) in this same cycle, so a held retry never takes the place of a refill:
+Then, when actionable issues exist, the batch below. When none do: if a retry merged, or
+candidates beyond this cycle's `--max` are still untried, end the cycle — the next one
+re-discovers (the issues waiting on a merged PR's issue are now buildable) and retries the rest;
+only when no retry merged and none is left untried, go on to (c) in this same cycle, so a held
+retry never takes the place of a refill:
 
 Select up to `--max` issues for this cycle (prefer issues whose predicted file scopes do not overlap;
 `auto`/`implement` isolate the rest in per-issue worktrees and warn on overlap). Run the **`auto`**
@@ -385,7 +389,7 @@ non-blocking review and `CLEAN`).
 (`merged` / `held: <reason>`). Continue to the next cycle and re-discover (newly unblocked issues may
 now be actionable; attempted ones are not re-tried).
 
-**(c) If NO actionable issues and no retry merged → refill via `research`.**
+**(c) If NO actionable issues, no retry merged, and none left untried → refill via `research`.**
 
 Run the **`research`** procedure (`${CLAUDE_PLUGIN_ROOT}/skills/research/SKILL.md`) with `--create`
 (capped — default 3 new issues) to file `proposed` issues. Then:
@@ -398,9 +402,9 @@ Run the **`research`** procedure (`${CLAUDE_PLUGIN_ROOT}/skills/research/SKILL.m
 
 - **Cycle cap:** `--cycles` iterations completed.
 - **No-progress cycle:** the cycle had no not-yet-attempted actionable issues to batch, none of its
-  retries merged, AND `research --create` filed **zero new issues** without `needs-approval` (it
-  found no evidenced proposals, every proposal deduped against an existing issue, or every one filed
-  is gated) → STOP. Nothing remains that a retry would change, and gated proposals are never built
+  retries merged, no retry candidate is left untried, AND `research --create` filed **zero new
+  issues** without `needs-approval` (it found no evidenced proposals, every proposal deduped against
+  an existing issue, or every one filed is gated) → STOP. Nothing remains that a retry would change, and gated proposals are never built
   without a human.
 - **semi mode** always stops at its first refill (step 3c): once no `ready` issues remain it proposes
   and stops — it never builds `proposed` work. The `--cycles` cap still applies when `ready` issues span
