@@ -406,8 +406,8 @@ Run the **`research`** procedure (`${CLAUDE_PLUGIN_ROOT}/skills/research/SKILL.m
   and stops — it never builds `proposed` work. The `--cycles` cap still applies when `ready` issues span
   multiple cycles; whichever arrives first ends the run.
 - **full mode:** also STOP if a cycle's batch ran and the cycle merged nothing (everything held, in
-  its batch and its retries); a cycle with no batch never stops here, so a held PR that only a human can unstick must not end a run that
-  still has a backlog to build or refill. Together with the attempt-once rule (step 3a), this
+  its batch and its retries). A cycle with no batch never stops here: a held PR that only a human
+  can unstick must not end a run that still has a backlog to refill. Together with the attempt-once rule (step 3a), this
   prevents looping on blocked work or compounding held PRs. Report the hold reasons.
 
 ### 5. Record the run, end the schedule & report
