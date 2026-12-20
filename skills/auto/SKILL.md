@@ -172,7 +172,8 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/octo-vision-guard.sh" --base "origin/$DEFAUL
 
 Skip the approval-path call when `approval_paths` is empty (hold when step 1 found it malformed).
 A hold here carries step 5's reason and the PR goes no further; otherwise carry it to review, where
-step 5 checks the reviewed commit again.
+step 5 checks the reviewed commit again. If the login or reviews read fails, skip this early hold
+(report why) and carry the PR to review: step 5 still runs both checks on the reviewed commit.
 
 ### 4. Review gate (fix → re-review until clean)
 

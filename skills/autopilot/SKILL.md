@@ -292,7 +292,8 @@ filter by mode:
   `ready` gate, exactly as the Modes section states).
 
 This attempt-once rule guarantees forward progress: every cycle either merges new work, files new
-proposals, or hits a stop condition — the loop cannot spin on the same issue.
+proposals, retries a held PR it hasn't tried this run, or hits a stop condition — the loop cannot
+spin on the same issue.
 
 Then leave out any issue whose depends-on column names an issue that is still open — any issue
 in the discovery read's raw output (every open non-PR issue, before any filter above, so a
@@ -366,8 +367,8 @@ OCTO_BODY_EOF
 
 A failed post → mark its issue attempted and skip it for the rest of this run (report why), so a
 token that can't comment never stalls the loop. Then run the **`auto`** procedure on it with
-`--pr <pr#>`: `auto` holds a PR that only a human can merge (approval paths, `VISION.md`) before any
-review, and otherwise reviews it, fixes blocker/major/minor findings, syncs it with the default
+`--pr <pr#>`: `auto` holds a PR that only a human can merge (approval paths, `VISION.md`) before
+reviewing it again, and otherwise reviews it, fixes blocker/major/minor findings, syncs it with the default
 branch once if it conflicts, and merges it through the same gate. Mark its issue attempted and
 record `#<issue> → PR #<pr> retry <k>/2: merged` or `…: held: <reason>`.
 
