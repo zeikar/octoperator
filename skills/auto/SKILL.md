@@ -393,8 +393,8 @@ Treat a non-`CLEAN` result from it as final, except `DIRTY` or `BEHIND` on a PR 
 run whose readiness read above passed (`head_sha` is the reviewed commit, open, not draft) and that
 no approval-path, vision, or milestone check above held, which gets one sync (below): those holds
 wait for a human, so a sync would only rewrite their PR. A failing or stale evals guard or check
-doesn't stop the sync; the new head is checked again. If the helper exits non-zero or prints nothing, hold the PR
-(reason: merge state unavailable).
+doesn't stop the sync; the new head is checked again. If the helper exits non-zero or prints
+nothing, hold the PR (reason: merge state unavailable).
 
 **Sync once with the default branch** (`DIRTY` or `BEHIND`). Merges run serially, so in a parallel
 batch a PR reviewed against the old tip often conflicts with, or falls behind, one merged just
@@ -409,7 +409,7 @@ before it. Before holding it, bring the default branch in once per PR per run:
    the default branch in with a regular merge commit (never a rebase or force), resolves conflicts
    keeping both sides' intent, runs the tests, and pushes. For a `milestone-` branch, add step 4's
    milestone scope, with: "In sync mode, the files the merge brings in from the default branch are
-   not this PR's changes; the scope applies to your conflict resolutions only."
+   not this PR's changes; the scope applies to your conflict resolutions and any sync step 3 adaptation edits."
 3. Act on its status as step 4's fix rounds do (keep the worktree only on `error`, remove it
    otherwise):
    - `fixed` → confirm GitHub sees the push (the head must equal its `Commit`, re-queried once),
