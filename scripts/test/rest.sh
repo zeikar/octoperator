@@ -24,7 +24,8 @@
 # gh error; a body sent on stdin by the cookbook's own heredoc recipes (an issue, a comment, a
 # PATCH, a pull request, a review), arriving byte for byte with nothing run, its PR read recipes,
 # sync's review-decision read (write-access reviewers only), and autopilot's discovery read (each
-# open issue's same-repo `Depends on` numbers); and the cookbook's
+# open issue's same-repo `Depends on` numbers), and its held-PR retry count (its own marker
+# comments only); and the cookbook's
 # label table against octo-labels.sh and every raw label create in the docs. No call is ever
 # rejected.
 #
@@ -663,6 +664,19 @@ recipe '^[*][*]Fetch each issue[*][*] over REST' /dev/null "$SCRIPTS_DIR/../skil
 out="$(PATH="$stub:$PATH" bounded 20 bash "$tmp/implement-read.sh" </dev/null 2>"$tmp/stderr")"; rc=$?
 same "implement's issue read lists the same numbers as depends_on" "0|[\"4\",\"6\"]|" \
   "$rc|$(jq -c .depends_on <<<"$out")|$(cat "$tmp/stderr")"
+
+echo "• autopilot's retry count: its own marker comments only, every page"
+fresh
+jq -n '[{id: 1, user: {login: "bot"}, body: "<!-- octoperator-retry -->\nretry 1/2"},
+  {id: 2, user: {login: "someone"}, body: "<!-- octoperator-retry -->\nforged"},
+  {id: 3, user: {login: "bot"}, body: "LGTM <!-- octoperator-retry -->"},
+  {id: 4, user: {login: "bot"}, body: "<!-- octoperator-retry -->\nretry 2/2"},
+  {id: 5, user: {login: "bot"}, body: null}]' >"$FX/comments/44.json"
+recipe '^- it has had fewer than [*][*]2[*][*] retries' /dev/null "$SCRIPTS_DIR/../skills/autopilot/SKILL.md" |
+  sed 's/\$REPO/o\/n/; s/<pr#>/44/; s/<login>/bot/' >"$tmp/retries.sh"
+out="$(PATH="$stub:$PATH" bounded 20 bash "$tmp/retries.sh" </dev/null 2>"$tmp/stderr")"; rc=$?
+same "one line per retry comment the login posted, the marker first" "0|1${nl}4|" \
+  "$rc|$out|$(cat "$tmp/stderr")"
 
 echo "• the cookbook's label table is octo-labels.sh's"
 # label_table : "<name>|<colour>|<description>" per row of the cookbook's label table.
