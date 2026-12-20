@@ -7,17 +7,19 @@ All notable changes to Octoperator are documented in this file. The format is ba
 ## [Unreleased]
 
 ### Added
-- `autopilot` retries held PRs. A PR an earlier run left held (failing tests, a review still
-  blocking after the fix rounds, a conflict the sync couldn't clear, pending checks) kept its issue
-  skipped forever, and with it every issue that `Depends on` it. Now such a PR is a retry candidate
-  when Octoperator opened it for that issue (the issue's computed branch, the authenticated user's,
-  not a fork, not a `milestone-` branch) and it isn't a draft (REST can't mark a PR ready, so drafts
-  still wait for a human). Each cycle retries up to `--max` of them before its batch, one at a time,
-  with `auto --pr`: it posts a `<!-- octoperator-retry -->` comment first, so a crash still counts,
-  and stops at 2 retries per PR across runs, counting only its own comments. `auto --pr` now holds a
-  PR that the approval-path or vision check would hold at its current head before any review, so a
-  PR waiting on a human gets no review or fix commits. Retries count as buildable work for the
-  milestone gate and as merges for full mode's zero-merge stop.
+- `autopilot` retries held PRs. A PR an earlier run left held (a review still blocking after the fix
+  rounds, a conflict the sync couldn't clear, checks still pending) kept its issue skipped forever,
+  and with it every issue that `Depends on` it. Now such a PR is a retry candidate when Octoperator
+  opened and reviewed it for that issue (the issue's computed branch, the authenticated user's, not
+  a fork, with at least one review by that user) and it isn't a draft: converting a PR to draft is
+  how a human takes it over, since REST can't mark a PR ready. Each cycle retries up to `--max` of
+  them before its batch, one at a time, with `auto --pr`: it posts a `<!-- octoperator-retry -->`
+  comment first, so a crash still counts, and stops at 2 retries per PR across runs, counting only
+  its own comments. A cycle whose only work was retries goes on to the research refill, and retries
+  don't count toward full mode's zero-merge stop, so a PR waiting on a human never ends a run early.
+  `auto --pr` now holds a PR before any review when the approval-path or vision check would hold its
+  current head or its checks already failed (the fix loop acts on review findings only), so it
+  spends no review or fix commit on a PR that can't merge.
 - Dependency-aware parallel builds. `plan-epic` now writes a `Depends on #N[, #M]` line into each
   child that needs another child merged first (the planner already produced these dependencies,
   but they never reached the issue). `autopilot` leaves an issue whose `Depends on` names an open

@@ -176,7 +176,8 @@ is unreadable), the ledger issue (or "none yet — the first real run creates it
 `octo-ledger-state.sh`'s entries, skipped comments, no-gain streak against `convergence_runs`, and
 high-water mark, and what this run would do: build normally or `converged → observe mode` (research
 propose-only, then stop). For `all-pass: yes`, also print the milestone gate's three lines (with
-`--buildable` set to the actionable count above plus the issues waiting on a dependency) and what
+`--buildable` set to the actionable count above plus the issues waiting on a dependency and the
+retry candidates) and what
 follows, by [milestone.md](references/milestone.md#the-gates-decisions): build, or plan the next
 milestone with `genesis --next` and then `auto --pr` on its PR
 (`/octoperator:genesis --next --dry-run` shows the milestone), or observe, saying whether it would
@@ -260,13 +261,13 @@ From the open issues, always exclude any labeled `status:blocked` (the project's
 convention — also exclude a plain `blocked` label if a repo uses one), `epic` (not directly
 buildable), or `octoperator-ledger` (the ledger, never work) **and any issue already attempted
 earlier in this run** (autopilot attempts each issue **at most once per run** — see (b); an issue it
-already tried and left `held` will not merge on a bare retry, so it is left for the human and never
-re-attempted this run). Then apply the approval gate, in both modes: exclude any issue labeled
-`needs-approval` that does not also carry a valid `approved`, and record each as `#<issue> gated:
-needs-approval` for the report — in semi mode, a gated issue without `ready` as `#<issue> gated:
-needs-approval (also needs ready)`, so the human knows `approved` alone will not get it built.
-`approved` is a common label name that a bot, an issue template, or another workflow may set, so
-for each issue carrying both labels read who added them and when:
+already tried and left `held` will not merge on a bare retry, so it is never re-attempted this run;
+a later run may retry its PR, see retry candidates below). Then apply the approval gate, in both
+modes: exclude any issue labeled `needs-approval` that does not also carry a valid `approved`, and
+record each as `#<issue> gated: needs-approval` for the report — in semi mode, a gated issue without
+`ready` as `#<issue> gated: needs-approval (also needs ready)`, so the human knows `approved` alone
+will not get it built. `approved` is a common label name that a bot, an issue template, or another
+workflow may set, so for each issue carrying both labels read who added them and when:
 
 ```bash
 gh api --paginate "repos/$REPO/issues/<issue>/events" \
@@ -311,12 +312,22 @@ above are recorded, so semi mode never lists a non-`ready` issue it would not ha
 **Retry candidates.** Skipping those issues is right while their PR is in flight, but a PR that an
 earlier run left held would otherwise stay skipped forever, and with it every issue that `Depends
 on` its issue. So a PR recorded above is a **retry candidate** when all of these hold:
-- it closes that one issue, its head branch is the branch `implement` computes for it, and the
-  branch doesn't start with `milestone-` (so Octoperator opened it for this issue);
-- it is not a draft (REST can't mark a PR ready for review, so a draft waits for a human —
-  report it as `#<issue> → PR #<pr> (draft: needs a human)`);
+- it closes that one issue and its head branch is the branch `implement` computes for it;
+- it is not a draft. A draft waits for a human, so **converting a PR to draft is how a human takes
+  it over** (REST can't mark a PR ready, so autopilot never undoes that); report it as
+  `#<issue> → PR #<pr> (draft: needs a human)`;
 - `gh api "repos/$REPO/pulls/<pr#>" --jq '"\(.user.login) \(.head.repo.full_name)"'` prints the
-  authenticated login (`gh api user --jq .login`, read once per run) and `$REPO` (not a fork);
+  authenticated login (`gh api user --jq .login`, read once per run) and `$REPO` (not a fork). When
+  the login can't be read (a GitHub App token's `/user` refuses it), there are no retry candidates
+  this run: report `retries off: <error>` once;
+- Octoperator has reviewed it: at least one review on it by that login (`auto` reviews every PR
+  it opens before it can hold it, so this tells its PRs from one the maintainer opened by hand on
+  a matching branch, such as GitHub's "Create a branch" on the issue):
+  ```bash
+  gh api "repos/$REPO/pulls/<pr#>/reviews?per_page=100" --paginate \
+    --jq '.[] | select(.user.login == "<login>") | .id'
+  ```
+  prints at least one line;
 - it has had fewer than **2** retries in all runs, counted from its retry comments (posted in (b)),
   by the authenticated login only, so nobody else's comment can change the count:
   ```bash
@@ -342,13 +353,16 @@ Octoperator autopilot: retry <k>/2 of this held PR (review, fix, sync, and merge
 OCTO_BODY_EOF
 ```
 
-A failed post → skip this PR this cycle (report why). Then run the **`auto`** procedure on it with
-`--pr <pr#>`: `auto` holds a PR that only a human can merge (approval paths, `VISION.md`) before
-any review, and otherwise reviews it, fixes blocker/major/minor findings, syncs it with the default
-branch once if it conflicts, and merges it through the same gate. Mark its issue attempted and
-record `#<issue> → PR #<pr> retry <k>/2: merged` or `…: held: <reason>`.
+A failed post → mark its issue attempted and skip it for the rest of this run (report why), so a
+token that can't comment never stalls the loop. Then run the **`auto`** procedure on it with `--pr
+<pr#>`: `auto` holds a PR that only a human can merge (approval paths, `VISION.md`), or whose
+current head's checks already failed, before any review, and otherwise reviews it, fixes
+blocker/major/minor findings, syncs it with the default branch once if it conflicts, and merges it
+through the same gate. Mark its issue attempted and record `#<issue> → PR #<pr> retry <k>/2: merged`
+or `…: held: <reason>`.
 
-Then, when actionable issues exist, the batch:
+Then, when actionable issues exist, the batch below; when none do, go on to (c) in this same cycle,
+so a retry that merged nothing never takes the place of a refill:
 
 Select up to `--max` issues for this cycle (prefer issues whose predicted file scopes do not overlap;
 `auto`/`implement` isolate the rest in per-issue worktrees and warn on overlap). Run the **`auto`**
@@ -362,7 +376,7 @@ non-blocking review and `CLEAN`).
 (`merged` / `held: <reason>`). Continue to the next cycle and re-discover (newly unblocked issues may
 now be actionable; attempted ones are not re-tried).
 
-**(c) If NO actionable issues and no retry candidates → refill via `research`.**
+**(c) If NO actionable issues (after any retries) → refill via `research`.**
 
 Run the **`research`** procedure (`${CLAUDE_PLUGIN_ROOT}/skills/research/SKILL.md`) with `--create`
 (capped — default 3 new issues) to file `proposed` issues. Then:
@@ -374,16 +388,18 @@ Run the **`research`** procedure (`${CLAUDE_PLUGIN_ROOT}/skills/research/SKILL.m
 ### 4. Stop conditions (whichever comes first)
 
 - **Cycle cap:** `--cycles` iterations completed.
-- **No-progress cycle:** discovery yields no not-yet-attempted actionable issues or retry candidates
-  AND `research --create` filed **zero new issues** without `needs-approval` (it found no evidenced
-  proposals, every proposal deduped against an existing issue, or every one filed is gated) → STOP.
-  Nothing remains that a retry would change, and gated proposals are never built without a human.
+- **No-progress cycle:** the cycle had no not-yet-attempted actionable issues to batch (whatever its
+  retries did) AND `research --create` filed **zero new issues** without `needs-approval` (it found
+  no evidenced proposals, every proposal deduped against an existing issue, or every one filed is
+  gated) → STOP. Nothing remains that a retry would change, and gated proposals are never built
+  without a human.
 - **semi mode** always stops at its first refill (step 3c): once no `ready` issues remain it proposes
   and stops — it never builds `proposed` work. The `--cycles` cap still applies when `ready` issues span
   multiple cycles; whichever arrives first ends the run.
-- **full mode:** also STOP if a cycle's `auto` runs (its retries and batch) produced **zero merges**
-  (everything held). Together with the attempt-once rule (step 3a), this prevents looping on blocked
-  work or compounding held PRs. Report the hold reasons.
+- **full mode:** also STOP if a cycle's `auto` batch produced **zero merges** (everything held).
+  Retries don't count toward this, either way: a held PR that only a human can unstick must not end
+  a run that still has a backlog to build or refill. Together with the attempt-once rule (step 3a),
+  this prevents looping on blocked work or compounding held PRs. Report the hold reasons.
 
 ### 5. Record the run, end the schedule & report
 
@@ -511,8 +527,9 @@ autopilot: stopped: <reason>
   `auto`'s review + `CLEAN` gate, and nothing is force-merged.
 - Held PRs (conflicts `auto`'s one sync couldn't resolve, failing/pending checks, reviews still
   blocking after `auto`'s fix rounds) get up to 2 retries in later runs through `auto --pr` (step
-  3a's retry candidates), at most one per run; after that, and for drafts and PRs only a human can
-  merge (approval paths, `VISION.md`), they are left open for the human. Autopilot never rebases,
+  3a's retry candidates), at most one per run; after that, and for drafts (a human takes a PR over
+  by converting it to draft), failed checks, and PRs only a human can merge (approval paths,
+  `VISION.md`), they are left open for the human. Autopilot never rebases,
   force-pushes, or overrides branch protection.
 - Autopilot does not modify its own control-loop skills (`autopilot`, `auto`, `research`, `implement`,
   `review`, `github-conventions`), tag releases, or operate across repos. In `full` mode especially,

@@ -24,8 +24,8 @@
 # gh error; a body sent on stdin by the cookbook's own heredoc recipes (an issue, a comment, a
 # PATCH, a pull request, a review), arriving byte for byte with nothing run, its PR read recipes,
 # sync's review-decision read (write-access reviewers only), and autopilot's discovery read (each
-# open issue's same-repo `Depends on` numbers), and its held-PR retry count (its own marker
-# comments only); and the cookbook's
+# open issue's same-repo `Depends on` numbers), and its held-PR retry reads (its own marker
+# comments and reviews only); and the cookbook's
 # label table against octo-labels.sh and every raw label create in the docs. No call is ever
 # rejected.
 #
@@ -677,6 +677,15 @@ recipe '^- it has had fewer than [*][*]2[*][*] retries' /dev/null "$SCRIPTS_DIR/
 out="$(PATH="$stub:$PATH" bounded 20 bash "$tmp/retries.sh" </dev/null 2>"$tmp/stderr")"; rc=$?
 same "one line per retry comment the login posted, the marker first" "0|1${nl}4|" \
   "$rc|$out|$(cat "$tmp/stderr")"
+
+echo "• autopilot's retry candidate: reviewed by the login, every page"
+fresh; pr 44 open 12-fix-it
+jq -n '[{id: 7, user: {login: "someone"}}, {id: 8, user: {login: "bot"}},
+  {id: 9, user: {login: "x"}}]' >"$FX/prlists/44.reviews.json"
+recipe '^- Octoperator has reviewed it' /dev/null "$SCRIPTS_DIR/../skills/autopilot/SKILL.md" |
+  sed 's/\$REPO/o\/n/; s/<pr#>/44/; s/<login>/bot/' >"$tmp/reviewed.sh"
+out="$(PATH="$stub:$PATH" bounded 20 bash "$tmp/reviewed.sh" </dev/null 2>"$tmp/stderr")"; rc=$?
+same "one line per review the login posted" "0|8|" "$rc|$out|$(cat "$tmp/stderr")"
 
 echo "• the cookbook's label table is octo-labels.sh's"
 # label_table : "<name>|<colour>|<description>" per row of the cookbook's label table.
