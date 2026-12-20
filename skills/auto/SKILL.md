@@ -108,7 +108,8 @@ test that fails intermittently and is unrelated to the issue follows
 mid-run: prove it against the base, file or update its issue, carry on, and never weaken, skip, or
 retry-loop it in the PR. A fix round has no PR body, so the fixer returns that rule's `Result:` and
 `Flaky: #<n> (…)` lines in its `Failure reason`; post them on the PR, whatever the fixer's status,
-as a PR comment over REST, the lines on stdin (cookbook → REST rules):
+as a PR comment over REST, the lines on stdin (cookbook → REST rules) — step 5's sync returns them
+the same way:
 
 ```bash
 gh api "repos/$REPO/issues/<pr#>/comments" -F body=@- --jq .html_url <<'OCTO_BODY_EOF'
@@ -389,7 +390,8 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/octo-merge-state.sh" --repo "$REPO" --pr <pr
 ```
 
 Treat a non-`CLEAN` result from it as final, except `DIRTY` or `BEHIND` on a PR not yet synced this
-run, which gets one sync (below). If the helper exits non-zero or prints nothing, hold the PR
+run whose readiness read above passed (`head_sha` is the reviewed commit, open, not draft), which
+gets one sync (below). If the helper exits non-zero or prints nothing, hold the PR
 (reason: merge state unavailable).
 
 **Sync once with the default branch** (`DIRTY` or `BEHIND`). Merges run serially, so in a parallel
@@ -404,7 +406,8 @@ before it. Before holding it, bring the default branch in once per PR per run:
    PR's `headRefName`), `rev_base` (`origin/$DEFAULT`), `worktree` (the recorded path)). It merges
    the default branch in with a regular merge commit (never a rebase or force), resolves conflicts
    keeping both sides' intent, runs the tests, and pushes. For a `milestone-` branch, add step 4's
-   milestone scope.
+   milestone scope, with: "In sync mode, the files the merge brings in from the default branch are
+   not this PR's changes; the scope applies to your conflict resolutions only."
 3. Act on its status as step 4's fix rounds do (keep the worktree only on `error`, remove it
    otherwise):
    - `fixed` → confirm GitHub sees the push (the head must equal its `Commit`, re-queried once),
@@ -525,7 +528,8 @@ The Board column reflects the **current** status (only `Done` is written by `aut
 `In Progress` were set earlier by the implement phase).
 
 For every `held:` row, the Merge cell states the reason and the next action is implied (fix tests,
-resolve the conflicts the sync couldn't, wait for checks, address the outstanding findings, or merge manually).
+resolve the conflicts the sync couldn't, wait for checks, address the outstanding findings, or merge
+manually).
 
 ## Notes
 

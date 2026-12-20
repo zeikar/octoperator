@@ -641,6 +641,7 @@ issue 3 closed "Done"
 issue 4 open "A PR" "Depends on #1" pr
 issue 5 open "Mixed" "Part of #9"$'\r\n'"  depends on: other/repo#8 and #1, GH-6"$'\r\n'"x"
 issue 6 open "Mentions" "This depends on #1 in prose"
+issue 7 open "Listed" "- Depends on #04"$'\n'"**Depends on:** #6"$'\n'"Depends on o/n#5"
 for f in "$FX"/issues/*.json; do
   jq '.labels = (if .number == 2 then [{name: "ready"}, {name: "p2"}] else [] end)' "$f" >"$f.new" &&
     mv "$f.new" "$f"
@@ -649,8 +650,19 @@ recipe '^[*][*][(]a[)] Discover actionable issues' /dev/null "$SCRIPTS_DIR/../sk
   sed '/octo-pr-closes/d; s/\$REPO/o\/n/' >"$tmp/discover.sh"
 out="$(PATH="$stub:$PATH" bounded 20 bash "$tmp/discover.sh" </dev/null 2>"$tmp/stderr")"; rc=$?
 same "open issues only, every page, the last column the same-repo #N on a Depends on line" \
-  "0|1${tab}Base${tab}${tab}-${nl}2${tab}Needs two${tab}ready,p2${tab}1,3${nl}5${tab}Mixed${tab}${tab}1${nl}6${tab}Mentions${tab}${tab}-|" \
+  "0|1${tab}Base${tab}${tab}-${nl}2${tab}Needs two${tab}ready,p2${tab}1,3${nl}5${tab}Mixed${tab}${tab}1${nl}6${tab}Mentions${tab}${tab}-${nl}7${tab}Listed${tab}${tab}4,6|" \
   "$rc|$out|$(cat "$tmp/stderr")"
+# deps_filter <file> : the `[(.body // "") | splits(…) … | .[0]]` filter as the file writes it.
+deps_filter() { grep -o '\[(\.body // "") | splits.*| \.\[0\]\]' "$1"; }
+ap_deps="$(deps_filter "$SCRIPTS_DIR/../skills/autopilot/SKILL.md")"
+same "implement's depends_on filter is autopilot's, character for character" \
+  "1|$ap_deps" \
+  "$(printf '%s\n' "$ap_deps" | grep -c .)|$(deps_filter "$SCRIPTS_DIR/../skills/implement/SKILL.md")"
+recipe '^[*][*]Fetch each issue[*][*] over REST' /dev/null "$SCRIPTS_DIR/../skills/implement/SKILL.md" |
+  sed 's/\$REPO/o\/n/; s/<n>/7/' >"$tmp/implement-read.sh"
+out="$(PATH="$stub:$PATH" bounded 20 bash "$tmp/implement-read.sh" </dev/null 2>"$tmp/stderr")"; rc=$?
+same "implement's issue read lists the same numbers as depends_on" "0|[\"4\",\"6\"]|" \
+  "$rc|$(jq -c .depends_on <<<"$out")|$(cat "$tmp/stderr")"
 
 echo "• the cookbook's label table is octo-labels.sh's"
 # label_table : "<name>|<colour>|<description>" per row of the cookbook's label table.

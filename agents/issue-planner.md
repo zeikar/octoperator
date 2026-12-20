@@ -56,7 +56,7 @@ Return Markdown in exactly this shape so the calling skill can parse it:
 ## Children
 ### 1. <child title>
 - **Labels:** <type>, <priority>
-- **Depends on:** <none | #ordinal(s)>
+- **Depends on:** <none | child <ordinal>[, child <ordinal>…]>
 - **Body:**
   Part of the epic.
   <context>

@@ -58,7 +58,8 @@ Create one well-formed issue (labels, acceptance criteria, milestone, board).
 **`/octoperator:implement <issue#...> [--max N] [--draft] [--dry-run]`**
 
 Implement one or more issues end-to-end: branch, code, test, and PR. Single issue runs in-tree;
-multiple issues run in parallel worktrees (up to `--max`, default 3).
+multiple issues run in parallel worktrees (up to `--max`, default 3). An issue whose `Depends on #N`
+line names a still-open issue is rejected as `waiting on #N`.
 
 ## auto
 

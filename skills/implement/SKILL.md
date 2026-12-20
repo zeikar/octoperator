@@ -89,10 +89,12 @@ Both the single-issue path and the parallel preflight reference `$DEFAULT`. Noth
 Parse the issue-number list from the arguments.
 
 **Fetch each issue** over REST (include `body` so the full requirement is available; `state` is
-`open` or `closed`):
+`open` or `closed`; `depends_on` lists the issue numbers on its `Depends on` lines, by the same
+filter as autopilot's discovery — conventions → Epic model → Dependencies):
 
 ```bash
-gh api "repos/$REPO/issues/<n>" --jq '{number, title, body, state, url: .html_url}'
+gh api "repos/$REPO/issues/<n>" --jq '{number, title, body, state, url: .html_url,
+  depends_on: [(.body // "") | splits("\r?\n") | select(test("^\\s*([-*+]\\s+)?(\\*\\*)?depends on\\b"; "i")) | scan("(?<![\\w/.-])#0*([1-9]\\d*)") | .[0]]}'
 ```
 
 **Compute each issue's branch name** (step 4 below) so PR matching can use it.
@@ -113,10 +115,12 @@ exit is a validation ERROR: stop rather than guess.
 - Its state is `closed`, OR
 - An open PR's head branch equals its computed branch name, OR
 - An open PR's `closes` contains the issue number, OR
-- Its body has a `Depends on #<n>[, #<m>…]` line (conventions → Epic model → Dependencies) naming
-  an issue that is still open — read each named issue's state with
-  `gh api "repos/$REPO/issues/<n>" --jq .state` (a failed read is a validation ERROR). Reason:
-  "waiting on #<n>". This holds even when `#<n>` is in the same run: it must merge first.
+- Its `depends_on` names an open issue — read each one's state, one call each:
+  `gh api "repos/$REPO/issues/<d>" --jq '"\(.state) \(.pull_request != null)"'`. `open false` →
+  reject (reason: "waiting on #<d>"), even when `#<d>` is in this same run: it must merge first.
+  `closed …`, `… true` (a pull request), or a 404/410 (no such issue) → not a dependency, as in
+  autopilot's discovery. Any other failure → reject only this issue (reason: "dependency #<d>
+  unreadable"); never stop the run for it.
 
 Do NOT reject solely because the branch is checked out in a worktree — the current checkout is
 itself a worktree, so that condition would block the happy path. Instead, **record** per issue:

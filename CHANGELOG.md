@@ -11,13 +11,16 @@ All notable changes to Octoperator are documented in this file. The format is ba
   child that needs another child merged first (the planner already produced these dependencies,
   but they never reached the issue). `autopilot` leaves an issue whose `Depends on` names an open
   issue out of discovery as `waiting on #N`, without marking it attempted, so a later cycle builds
-  it once `#N` closes; `implement` (and so `auto`) rejects it with the same reason. Before, an
+  it once `#N` closes; `implement` (and so `auto`) rejects it with the same reason, reading the
+  line with the same jq filter (a test keeps the two identical). A `#N` that is closed, a pull
+  request, or missing doesn't count, and an unreadable one rejects only that issue. Before, an
   epic's dependent children could land in the same parallel batch. A human can add the line to
   any issue (conventions → Epic model → Dependencies).
 - `auto` syncs a PR once before holding it as `DIRTY` or `BEHIND`. Merges run one at a time, so in
   a parallel batch a PR reviewed against the old tip often conflicts with one merged just before
   it, and was left held for a human. Now `issue-implementer` in a new sync mode merges the default
-  branch in (a regular merge commit, never a rebase or force), resolves conflicts keeping both
+  branch in (a regular merge commit with a fixed message, so no merged `[skip ci]` subject rides
+  along; never a rebase or force), resolves conflicts keeping both
   sides' intent, runs the tests, and pushes; the new head then gets a fresh review (its fix rounds
   counting toward the same 6) and the whole merge gate again. A conflict it can't resolve without
   dropping either side, failing tests, or a second `DIRTY`/`BEHIND` still holds the PR.

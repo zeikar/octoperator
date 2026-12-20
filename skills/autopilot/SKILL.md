@@ -220,7 +220,8 @@ metric (Run ledger → Evals metric), then the ledger state (`octo-ledger-state.
 - **`--resume`** → first append a `kind: reset` entry (step 5's recipe), then go on below; the
   decision is never `observe` with `--resume`.
 - **`all-pass: yes`** → first run discovery (step (a) below, for cycle 1), then the milestone gate
-  with `--buildable` set to the number of issues it kept
+  with `--buildable` set to the number of issues it kept plus those `waiting on` a dependency
+  (unfinished work, so no new milestone is planned over it)
   ([milestone.md](references/milestone.md#the-gates-decisions)):
   - `build` → go on below: the ledger's decision applies, as without all-pass.
   - `plan` → plan the next milestone and ship its PR with `auto --pr`, in either mode, by
@@ -241,9 +242,10 @@ For each cycle `c` from 1 to `--cycles`:
 
 ```bash
 # Open issues as "<issue#><TAB><title><TAB><label,…><TAB><depends-on#,…>" lines (the issues API
-# lists PRs too; the last column is "-" when the body has no `Depends on` line):
+# lists PRs too; the last column is "-" when the body has no `Depends on` line; its filter is
+# implement step 3's `depends_on`, character for character):
 gh api "repos/$REPO/issues?state=open&per_page=100" --paginate \
-  --jq '.[] | select(.pull_request == null) | "\(.number)\t\(.title)\t\([.labels[].name] | join(","))\t\([(.body // "") | splits("\r?\n") | select(test("^\\s*depends on\\b"; "i")) | scan("(?<![\\w/.-])#(\\d+)") | .[0]] | if length == 0 then "-" else join(",") end)"'
+  --jq '.[] | select(.pull_request == null) | "\(.number)\t\(.title)\t\([.labels[].name] | join(","))\t\([(.body // "") | splits("\r?\n") | select(test("^\\s*([-*+]\\s+)?(\\*\\*)?depends on\\b"; "i")) | scan("(?<![\\w/.-])#0*([1-9]\\d*)") | .[0]] | if length == 0 then "-" else join(",") end)"'
 # Open PRs as tab-separated "<pr#> <state> <draft> <head branch> <closed issue#,…> <title>" lines:
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/octo-pr-closes.sh" --repo "$REPO" --state open
 ```

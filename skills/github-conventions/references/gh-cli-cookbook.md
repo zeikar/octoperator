@@ -436,10 +436,11 @@ head, the PR is `open` and not a draft, the checks wait printed `green` or `none
 state is **`CLEAN`**. Any other state — `DIRTY` (conflicts), `BLOCKED` (protection/required checks
 unmet), `BEHIND` (needs update), `UNSTABLE` (a check failing/pending), `HAS_HOOKS` (pre-receive
 hooks), `DRAFT`, `UNKNOWN` (still computing), or any other — means do NOT merge; report the
-reason (`auto` first syncs a `DIRTY` or `BEHIND` PR once and re-reviews it; see its step 5). The checks wait counts optional checks too and can't see branch protection, so it adds a
-hold and explains one, never replacing the merge state. When `approval_paths` is set, `auto`
-first holds any PR whose changed files match it, and it holds any PR that changes `VISION.md`
-outside its Roadmap body (see `skills/auto/SKILL.md`, step 5). `merge_method=merge` keeps every
+reason (`auto` first syncs a `DIRTY` or `BEHIND` PR once and re-reviews it; see its step 5). The
+checks wait counts optional checks too and can't see branch protection, so it adds a hold and
+explains one, never replacing the merge state. When `approval_paths` is set, `auto` first holds any
+PR whose changed files match it, and it holds any PR that changes `VISION.md` outside its Roadmap
+body (see `skills/auto/SKILL.md`, step 5). `merge_method=merge` keeps every
 commit; never substitute `squash` or `rebase`. The PR's `Closes #N` auto-closes the issue; `auto`
 then runs `scripts/octo-after-merge.sh`, which closes it when GitHub didn't and closes the epic
 once its last child is closed.
