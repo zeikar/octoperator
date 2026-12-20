@@ -660,4 +660,5 @@ Run this for each qualifying branch and collect the union of changed files. If a
 touch the same file, flag:
 
 > **Review/merge order matters:** branches `<b1>` and `<b2>` both modify `<file>`. Merge conflicts
-> are likely — merge one before the other and rebase the second.
+> are likely — merge one first; `auto`'s merge gate then merges the default branch into the second
+> once (or resolve it by hand).

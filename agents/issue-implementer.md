@@ -344,23 +344,31 @@ stop CI on the new head.
    `git -C <worktree> merge --no-log -m 'Merge <rev_base>' <rev_base>`.
    - Already up to date → return `status: no-changes` (reason: already up to date).
    - Clean merge → step 3.
+   - Conflicts → step 2.
+   - Any other failure (e.g. an untracked file it would overwrite, or a hook) → `status: error`
+     with the message, as fix mode's step 4 does; `auto` keeps the worktree.
 2. Conflicts: read the issue (Step 1's two REST reads) for what this PR must do, and
    `git -C <worktree> log --oneline HEAD..<rev_base>` with the conflicting hunks for what landed
    meanwhile.
    Resolve each conflicted file so **both** sides' intent survives — the default branch's changes
    are merged work, never drop or revert them; adapt this PR's change on top. Stage each resolved
-   file and conclude with `git -C <worktree> commit -m 'Merge <rev_base>'`. When a conflict can't be
-   resolved without dropping either side's behavior, or would need work beyond the issue's scope,
-   run `git -C <worktree> merge --abort` and return `status: no-changes` with the files and why in
-   `Failure reason`.
-3. Verify with Step 3's test detection (a failure tail, or a flaky test's `Result:`/`Flaky:` lines,
+   file and conclude with `git -C <worktree> commit -m 'Merge <rev_base>'` (a failed commit, e.g. a
+   hook → `status: error`). When a conflict can't be resolved without dropping either side's
+   behavior, or would need work beyond the issue's scope, run `git -C <worktree> merge --abort` and
+   return `status: no-changes` with the files and why in `Failure reason`.
+3. Run the tests (Step 3's detection). If they fail because merged-in changes broke this PR
+   outside the conflicted files (a function it calls was renamed on the default branch), make the
+   minimum edit to **this PR's own code** so it works on the merged base — never to the default
+   branch's changes — and commit it as `fix: adapt to <rev_base> (#<issue_number>)`.
+4. Verify with the tests again (a failure tail, or a flaky test's `Result:`/`Flaky:` lines,
    goes in `Failure reason`, as in fix mode), then push:
    `git -C <worktree> push origin HEAD:refs/heads/<branch>`. Push even when tests fail, so the
    attempt is visible on the PR; a rejected push → `status: error`.
 
 Return the output shape below with `**Files changed:**` the files whose conflicts you resolved
-(`0` for a clean merge), `**Commit:**` the pushed merge commit, and `**Status:**` `fixed` (pushed,
-tests pass or absent), `tests-failed` (pushed, tests fail), `no-changes`, or `error`.
+plus any step 3 adapted (`0` for a clean merge needing neither), `**Commit:**` the pushed head,
+and `**Status:**` `fixed` (pushed, tests pass or absent), `tests-failed` (pushed, tests fail),
+`no-changes`, or `error`.
 
 ## Output format
 
@@ -381,7 +389,7 @@ Return Markdown in exactly this shape so the orchestrator can parse it without r
 
 Field rules:
 
-- `files changed` — implementation mode: count and list of files changed across ALL commits from `<rev_base>` to HEAD (checkpoints, a resumed branch's earlier commits, and paths B and D included) via `git -C <worktree> diff --name-only <rev_base>...HEAD` (three dots, so a resumed branch with an older base does not count files that changed only on the default branch); fix mode: this round's commit; sync mode: the files whose conflicts were resolved.
+- `files changed` — implementation mode: count and list of files changed across ALL commits from `<rev_base>` to HEAD (checkpoints, a resumed branch's earlier commits, and paths B and D included) via `git -C <worktree> diff --name-only <rev_base>...HEAD` (three dots, so a resumed branch with an older base does not count files that changed only on the default branch); fix mode: this round's commit; sync mode: the files whose conflicts were resolved or that step 3 adapted.
 - `test result` — `pass` when tests ran and all passed; `fail` when any failed; `none` when no test command was found or run.
 - `PR URL` — the URL the create call prints; `none` on `no-changes` or `error`.
 - `commit` — fix and sync modes: `git -C <worktree> rev-parse HEAD` after a successful push, else `none`;

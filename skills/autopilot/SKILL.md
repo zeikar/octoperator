@@ -291,8 +291,10 @@ filter by mode:
 This attempt-once rule guarantees forward progress: every cycle either merges new work, files new
 proposals, or hits a stop condition — the loop cannot spin on the same issue.
 
-Then leave out any issue whose depends-on column names an issue that is still in the open-issue
-list (conventions → Epic model → Dependencies): it must wait for that one to merge. Record it as
+Then leave out any issue whose depends-on column names an issue that is still open — any issue
+in the discovery read's raw output (every open non-PR issue, before any filter above, so a
+dependency that was held, gated, unlabeled, or blocked still counts; conventions → Epic model →
+Dependencies): it must wait for that one to merge. Record it as
 `#<issue> waiting on #<n>` for the report and do **not** mark it attempted — a later cycle, or the
 next run, picks it up once `#<n>` closes. That keeps an epic's dependent children out of the
 batch their dependency is in.

@@ -390,8 +390,10 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/octo-merge-state.sh" --repo "$REPO" --pr <pr
 ```
 
 Treat a non-`CLEAN` result from it as final, except `DIRTY` or `BEHIND` on a PR not yet synced this
-run whose readiness read above passed (`head_sha` is the reviewed commit, open, not draft), which
-gets one sync (below). If the helper exits non-zero or prints nothing, hold the PR
+run whose readiness read above passed (`head_sha` is the reviewed commit, open, not draft) and that
+no approval-path, vision, or milestone check above held, which gets one sync (below): those holds
+wait for a human, so a sync would only rewrite their PR. A failing or stale evals guard or check
+doesn't stop the sync; the new head is checked again. If the helper exits non-zero or prints nothing, hold the PR
 (reason: merge state unavailable).
 
 **Sync once with the default branch** (`DIRTY` or `BEHIND`). Merges run serially, so in a parallel
