@@ -73,7 +73,9 @@ re-reviewed before merging. A PR that touches an `approval_paths` glob is
 held for a human (`needs human approval: <path>`), and so is one that changes `VISION.md`'s
 Immutable constraints. After a merge it closes the issue if GitHub left it open, and the epic once
 its last child is closed. `--pr <pr#>` skips implement and takes an existing PR, such as a
-next-milestone PR, through the same review, fix, and merge gate.
+next-milestone PR or a held PR autopilot retries, through the same review, fix, and merge gate,
+and, for a PR it already reviewed, holding one that only a human can merge (approval paths,
+`VISION.md`) before reviewing it again.
 
 ## autopilot
 
@@ -81,7 +83,10 @@ next-milestone PR, through the same review, fix, and merge gate.
 
 Bounded loop: discover work → `auto` (implement→review→merge) → when empty, `research` refills.
 `semi` builds only `ready` issues then proposes; `full` runs unattended to the cycle cap. In both
-modes a `needs-approval` issue is skipped (reported as gated) until a human adds `approved`. Each
+modes a `needs-approval` issue is skipped (reported as gated) until a human adds `approved`. A
+PR an earlier run left held (one it opened and reviewed) is retried with `auto --pr`, once per run
+and at most twice in all, so one held PR doesn't stall its issue and everything that depends on
+it. To take a held PR over yourself, convert it to draft: autopilot never retries a draft. Each
 run appends an entry to an `octoperator-ledger` issue; after `convergence_runs` runs (default 3)
 without a gain it switches to observe mode (propose only, no builds) until `--resume`. A gain is
 more evals passing than at any point since the count last restarted (the high-water mark) in a repo

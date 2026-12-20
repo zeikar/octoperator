@@ -264,8 +264,9 @@ issue). The line must start with `Depends on` (any case; a leading `-`, `*`, or 
 on #<n>`) and picks it up in a later cycle once that one closes, and `implement` rejects it; a `#N`
 that is closed, a pull request, or missing doesn't count. This is what keeps dependent issues out of
 the same parallel batch; issues with no line are treated as independent. A dependency that never
-closes — a cycle, the issue's own epic (it closes only after its children), or a held PR's issue —
-keeps the issue waiting until a human edits the line, and, counting as unfinished work, keeps
+closes — a cycle, the issue's own epic (it closes only after its children), or the issue of a
+held PR that autopilot's retries (at most 2, in later runs) didn't merge — keeps the issue waiting
+until a human edits the line or ships that PR, and, counting as unfinished work, keeps
 autopilot from planning the next milestone meanwhile.
 
 Closing: an epic is closed once its last child closes. After each merge, `auto` runs
