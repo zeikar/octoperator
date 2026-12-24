@@ -17,6 +17,19 @@ merge**.
 Built for solo developers and small teams who already work in GitHub and use Claude Code. A Projects
 v2 board is optional: `/octoperator:setup` detects whether your token can use one.
 
+## Run Claude Code in a loop, for days
+
+Schedule `/octoperator:autopilot --mode full` and it keeps working through your backlog unattended:
+pick an issue, implement, review, fix, merge, repeat. After three runs without progress (by
+default), it stops building and only proposes work. Full mode builds any open issue that isn't
+blocked or waiting for approval, not just `ready` ones, so set the [allow rules](#unattended-runs)
+and read [Running continuously](docs/running-continuously.md) first.
+
+**Built with it:** [Window Seat](https://github.com/zeikar/window-seat), a Japanese local train ride
+in the browser, merged its first 33 pull requests in 25 hours, with autopilot doing the building and
+a human steering. Its [ledger](https://github.com/zeikar/window-seat/issues/11) logs most of them.
+[Take a seat →](https://zeikar.dev/window-seat/)
+
 ## How it works
 
 <picture>
