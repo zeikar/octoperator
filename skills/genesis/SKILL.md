@@ -1,6 +1,17 @@
 ---
 name: genesis
-description: This skill should be used when the user asks to "start a new project from one sentence", "turn this idea into a project", "genesis", "research prior art for a new project idea", "what already exists for this idea", or invokes /octoperator:genesis. Run in an empty, non-git directory, it researches existing services and similar open-source projects on the web, writes a local proposal (GENESIS.md, docs/research.md, a PRD, a stack ADR, and a VISION.md draft) into that directory, and stops at a human checkpoint without any GitHub write. Re-run there with --approve, typed by the human, it writes a minimal skeleton with a passing test and CI, plus offline scenario evals (one per PRD scenario, a runner, an evals workflow on the default branch, and an append-only evals guard on pull requests, plus, for model-judged scenarios, a capped workflow that runs only when a human dispatches it), commits it, creates the private GitHub repo, writes the Octoperator settings, plans the MVP epic in the new repo by plan-epic's procedure, and prints the autopilot handoff without starting autopilot; --approve --dry-run prints every command and plan-epic's dry run first and writes nothing. In a repo genesis created, --next ("plan the next milestone") runs once every eval passes: it researches what to build next and opens one milestone-<n>-<slug> PR with a PRD milestone section, new must-fail evals, and a cited Roadmap item, for auto --pr to merge; --next --dry-run writes nothing.
+description: >-
+  This skill should be used when the user asks to "start a new project from one sentence", "turn
+  this idea into a project", "genesis", "research prior art for a new project idea", "what already
+  exists for this idea", "plan the next milestone", or invokes /octoperator:genesis. Run in an
+  empty, non-git directory, it researches existing services and similar open-source projects on
+  the web, writes a local proposal (including a PRD, stack ADR, VISION.md draft), and stops at a
+  human checkpoint without any GitHub write. Re-run there with --approve, typed by the human, it
+  writes a minimal tested skeleton with CI and scenario evals, creates the private GitHub repo,
+  plans the MVP epic, and prints the autopilot handoff without starting autopilot. In a repo
+  genesis created, --next runs once every eval passes: it researches what to build next and opens
+  one milestone PR (PRD section, new must-fail evals, Roadmap item) for auto --pr to merge. With
+  --dry-run, --approve and --next write nothing.
 argument-hint: '"<one sentence describing the product>" | --approve [--dry-run] | --next [--dry-run]'
 allowed-tools: Bash(gh:*), Bash(git:*), Bash(bash:*), Read, Write, Edit, Glob, Task, WebSearch, WebFetch
 ---

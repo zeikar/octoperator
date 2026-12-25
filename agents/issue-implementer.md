@@ -1,6 +1,14 @@
 ---
 name: issue-implementer
-description: Use this agent when a GitHub issue must be implemented inside a pre-created worktree, committed, pushed, and turned into a pull request — or, in fix mode, when a review's findings must be fixed and pushed to an existing PR's branch, or, in sync mode, when a reviewed PR must merge in the default branch and resolve its conflicts. Typical triggers include the orchestrator dispatching one issue's implementation work, a user asking to "implement issue #N in this worktree", and any moment a scoped set of changes must go from issue to PR without board writes. See "When to invoke" in the agent body for worked scenarios. Do not call octo-project-status.sh — board writes are orchestrator-only.
+description: >-
+  Use this agent when a GitHub issue must be implemented inside a pre-created worktree, committed,
+  pushed, and turned into a pull request — or, in fix mode, when a review's findings must be fixed
+  and pushed to an existing PR's branch, or, in sync mode, when a reviewed PR must merge in the
+  default branch and resolve its conflicts. Typical triggers include the orchestrator dispatching
+  one issue's implementation work, a user asking to "implement issue #N in this worktree", and any
+  moment a scoped set of changes must go from issue to PR without board writes. See "When to
+  invoke" in the agent body for worked scenarios. Do not call octo-project-status.sh — board
+  writes are orchestrator-only.
 model: inherit
 color: green
 tools: ["Read", "Edit", "Write", "Bash", "Grep", "Glob"]

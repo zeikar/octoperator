@@ -61,6 +61,10 @@ jobs:
         # before on any other error), and the bench preflight reads an empty scopes header as
         # unknown, against a stub gh.
         run: bash scripts/test/cloud.sh
+      - name: Skill and agent frontmatter checks
+        # Offline: strict YAML, no value cut short at a ` #`, and descriptions within claude.ai's
+        # limits. Both runner images ship ruby preinstalled.
+        run: bash scripts/test/frontmatter.sh
       - name: Benchmark task validation
         # Offline: each task's hidden check must fail on its seed and pass with its reference patch.
         run: bash bench/validate.sh

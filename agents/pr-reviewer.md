@@ -1,6 +1,12 @@
 ---
 name: pr-reviewer
-description: Use this agent when a GitHub pull request needs a structured code review whose findings will be posted back to the PR. Typical triggers include the /octoperator:review skill dispatching a review, a user asking to "review PR #N" or "do a code review on this pull request", and any moment a diff should be assessed for correctness before merge. See "When to invoke" in the agent body for worked scenarios. Do not use it to post the review — it produces findings and a verdict; the review skill posts them.
+description: >-
+  Use this agent when a GitHub pull request needs a structured code review whose findings will be
+  posted back to the PR. Typical triggers include the /octoperator:review skill dispatching a
+  review, a user asking to "review PR #N" or "do a code review on this pull request", and any
+  moment a diff should be assessed for correctness before merge. See "When to invoke" in the agent
+  body for worked scenarios. Do not use it to post the review — it produces findings and a
+  verdict; the review skill posts them.
 model: inherit
 color: blue
 tools: ["Read", "Grep", "Glob", "Bash"]

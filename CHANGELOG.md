@@ -565,6 +565,12 @@ All notable changes to Octoperator are documented in this file. The format is ba
   docs change (#110).
 
 ### Fixed
+- Skill and agent descriptions load in full. The `auto`, `implement`, and `review` skills and the
+  `issue-implementer` and `pr-reviewer` agents had an unquoted `#N` in their description, which
+  YAML reads as a comment, so Claude saw only the text before it (`... asks to "review PR`) and
+  missed the other trigger phrases. `genesis`'s description was over claude.ai's 1024 characters,
+  had `<n>`-style text that claude.ai strips, and wasn't valid strict YAML; it is now shorter. A
+  new CI check, `scripts/test/frontmatter.sh`, catches all of these.
 - `auto`'s approval-path gate and evals guard now judge the files of the commit that was
   reviewed, the one that merges, not the PR's current head (#125). Both took the changed files
   from `GET .../pulls/N/files`, which describes the head as it is now: a head pushed to another

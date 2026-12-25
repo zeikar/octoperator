@@ -123,6 +123,10 @@ bash scripts/test/merge-gate.sh
 #     stub gh (offline; CI runs this).
 bash scripts/test/cloud.sh
 
+# 1j. Check every skill's and agent's frontmatter: strict YAML, no value cut short at a ` #`, and
+#     descriptions within claude.ai's limits (offline, needs ruby; CI runs this).
+bash scripts/test/frontmatter.sh
+
 # 2. Validate the benchmark tasks (offline; CI runs these too). See bench/README.md.
 bash bench/validate.sh && bash bench/test/selftest.sh
 
@@ -135,6 +139,9 @@ python3 -c "import json; json.load(open('.claude-plugin/plugin.json')); print('p
 
 When editing skills or agents, keep `SKILL.md` bodies lean and push detail into `references/`
 (progressive disclosure), and keep descriptions in third person with concrete trigger phrases.
+Write a description that contains ` #` or `: ` as a `>-` block: unquoted, YAML drops everything
+after ` #` as a comment and rejects `: `. Keep a skill's description within 1024 characters and
+free of `<tag>`-like text; claude.ai cuts the rest and strips the tags.
 
 ## Running the benchmark
 
@@ -149,7 +156,7 @@ than Octoperator's own reviewer. Every result is one JSON line in `bench/results
 > after a solve that reports no cost (a timeout, say), since that spend is unknown. **Never run
 > it in CI.** CI runs only the offline parts (`smoke.sh`'s stub tests, `evals.sh`, `autopilot.sh`,
 > `genesis-next.sh`, `vision.sh`, `after-merge.sh`, `rest.sh`, `merge-gate.sh`, `cloud.sh`,
-> and `bench/validate.sh`).
+> `frontmatter.sh`, and `bench/validate.sh`).
 > Every network step exits 2 unless you pass `--live`.
 
 Run it in a **Claude Code remote (cloud) session on Linux**, not on your machine. Prerequisites:
